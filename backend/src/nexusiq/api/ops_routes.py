@@ -87,6 +87,11 @@ async def propose_approval(
     """Stage a parameter-bound operational action for human approval."""
     settings: Settings = request.app.state.settings
     verify_api_auth(request, settings)
+    if settings.demo_readonly:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Operational writes are disabled in the reviewer demo.",
+        )
     enforce_rate_limit(
         request,
         settings,
@@ -132,6 +137,11 @@ async def decide_approval(
     """Verify RBAC + SHA-256 parameter hash, then execute via olist-ops MCP if approved."""
     settings: Settings = request.app.state.settings
     verify_api_auth(request, settings)
+    if settings.demo_readonly:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Operational writes are disabled in the reviewer demo.",
+        )
     enforce_rate_limit(
         request,
         settings,

@@ -1,0 +1,44 @@
+name: SentraOps Azure images
+on:
+  push:
+    branches: [deploy/secure-reviewer-demo]
+    paths:
+      - '.github/workflows/azure-images.yml'
+      - 'backend/**'
+      - 'frontend/**'
+      - 'mcp_servers/**'
+      - 'infra/**'
+      - 'data/policies/**'
+      - '.dockerignore'
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and publish four commit-tagged images
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          # No application credentials or database data are supplied to the build.
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          unset GHCR_TOKEN
+          image="ghcr.io/${GITHUB_REPOSITORY,,}"
+          build() {
+            local service="$1" dockerfile="$2"
+            shift 2
+            docker build --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
+              -f "$dockerfile" -t "$image:$service-$GITHUB_SHA" "$@" .
+            docker push "$image:$service-$GITHUB_SHA"
+          }
+          build gateway infra/cloud-run/Dockerfile.gateway
+          build backend infra/Dockerfile.backend
+          build intel infra/Dockerfile.mcp --build-arg MCP_SERVER=olist_intel --build-arg MCP_PORT=8001
+          build ops infra/Dockerfile.mcp --build-arg MCP_SERVER=olist_ops --build-arg MCP_PORT=8002
+          docker logout ghcr.io

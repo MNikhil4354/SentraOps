@@ -1,0 +1,19 @@
+# Build only; deploy intentionally happens after database + security checks.
+steps:
+  - name: gcr.io/cloud-builders/docker
+    args: ["build", "-f", "infra/Dockerfile.backend", "-t", "${_IMAGE_ROOT}/backend:${_TAG}", "."]
+  - name: gcr.io/cloud-builders/docker
+    args: ["build", "-f", "infra/Dockerfile.mcp", "--build-arg", "MCP_SERVER=olist_intel", "--build-arg", "MCP_PORT=8001", "-t", "${_IMAGE_ROOT}/intel:${_TAG}", "."]
+  - name: gcr.io/cloud-builders/docker
+    args: ["build", "-f", "infra/Dockerfile.mcp", "--build-arg", "MCP_SERVER=olist_ops", "--build-arg", "MCP_PORT=8002", "-t", "${_IMAGE_ROOT}/ops:${_TAG}", "."]
+  - name: gcr.io/cloud-builders/docker
+    args: ["build", "-f", "infra/cloud-run/Dockerfile.gateway", "-t", "${_IMAGE_ROOT}/gateway:${_TAG}", "."]
+images:
+  - "${_IMAGE_ROOT}/backend:${_TAG}"
+  - "${_IMAGE_ROOT}/intel:${_TAG}"
+  - "${_IMAGE_ROOT}/ops:${_TAG}"
+  - "${_IMAGE_ROOT}/gateway:${_TAG}"
+substitutions:
+  _IMAGE_ROOT: "REPLACE_ME"
+  _TAG: "REPLACE_ME"
+timeout: 1800s

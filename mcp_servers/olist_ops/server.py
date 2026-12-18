@@ -30,6 +30,8 @@ def _record_idempotent_action(
 ) -> dict[str, Any]:
     """Persist an approved operational action idempotently inside PostgreSQL."""
     settings = get_settings()
+    if not settings.ops_execution_enabled or settings.demo_readonly:
+        raise PermissionError("Operational execution is disabled.")
     action_id = f"act_{uuid4().hex[:12]}"
 
     with psycopg.connect(settings.database_dsn, row_factory=dict_row) as conn:

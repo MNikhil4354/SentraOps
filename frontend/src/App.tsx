@@ -57,6 +57,8 @@ import type {
   MetricsOverview,
 } from "./types/nexusiq";
 
+const PUBLIC_DEMO = import.meta.env.VITE_PUBLIC_DEMO === "true";
+
 const STARTER_PROMPTS = [
   "Why did Olist revenue decrease this month?",
   "Which states breach our delivery SLA policies and have the lowest review scores?",
@@ -319,12 +321,18 @@ export default function App() {
 
           <div className="flex flex-wrap items-center gap-2">
             <span className="rounded-md border border-[#27272a] bg-[#141416] px-2.5 py-1 text-[11px] font-medium text-[#a1a1aa]">
-              Research demo · Not a live enterprise system
+              {PUBLIC_DEMO ? "Reviewer demo · Operations read-only" : "Research demo · Not a live enterprise system"}
             </span>
           </div>
         </header>
 
         <main className="mx-auto w-full max-w-[1440px] flex-1 space-y-5 px-4 py-5 sm:px-6 sm:py-6">
+          {PUBLIC_DEMO && (
+            <p className="rounded-lg border border-[#27272a] bg-[#141416] p-3 text-xs text-[#d4d4d8]">
+              Shared historical Olist demo. Choose a preset question; completed results are reused.
+              Do not enter personal or confidential information. Operational writes are disabled.
+            </p>
+          )}
           {/* Dataset Context Line */}
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#27272a]/80 pb-3 text-xs text-[#a1a1aa]">
             <p>{headerCopy.subtitle}</p>
@@ -556,6 +564,7 @@ export default function App() {
                           id="question-input"
                           type="text"
                           value={question}
+                          readOnly={PUBLIC_DEMO}
                           onChange={(e) => setQuestion(e.target.value)}
                           placeholder="Ask a business question about Olist revenue, SLA delays, or reviews..."
                           className="w-full rounded-lg border border-[#27272a] bg-[#09090b] py-2.5 pr-3 pl-9 text-sm text-[#f4f4f5] placeholder-[#71717a] focus:border-[#0ea5e9] focus:outline-none"
@@ -633,7 +642,7 @@ export default function App() {
                     <Suspense fallback={<InvestigationReportSkeleton />}>
                       <InvestigationReportView
                         investigation={active}
-                        onProposeAction={handleProposeAction}
+                        onProposeAction={PUBLIC_DEMO ? undefined : handleProposeAction}
                         isStaleWhileRunning={loading}
                       />
                     </Suspense>

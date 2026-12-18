@@ -348,3 +348,25 @@ async def test_langgraph_enforces_llm_timeout() -> None:
     with patch("nexusiq.agents.investigation_graph.asyncio.wait_for", side_effect=_fake_wait_for):
         with pytest.raises(TimeoutError):
             await graph.ainvoke(state)
+
+
+def test_reviewer_demo_blocks_custom_questions_and_ops_writes() -> None:
+    """Demo requests cannot submit arbitrary prompts, choose tenants, or mutate operations."""
+    settings = Settings(app_env="test", demo_readonly=True, ops_execution_enabled=False)
+    with (
+        patch("nexusiq.main.get_settings", return_value=settings),
+        patch("nexusiq.main.create_db_pool", new=AsyncMock(side_effect=RuntimeError("no db"))),
+    ):
+        with TestClient(create_app()) as client:
+            custom = client.post("/investigations", json={"question": "My secret data"})
+            assert custom.status_code == 403
+            assert client.post("/investigations", json={
+                "question": "Why did Olist revenue decrease this month?",
+                "tenant_id": "another_tenant",
+            }).status_code == 403
+            assert client.post("/ops/approvals", json={
+                "action_type": "notice", "target_entity": "seller",
+            }).status_code == 403
+            assert client.post("/ops/approvals/apr_test123/decide", json={
+                "decision": "reject", "note": "test",
+            }).status_code == 403

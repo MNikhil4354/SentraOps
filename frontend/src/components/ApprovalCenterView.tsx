@@ -24,6 +24,8 @@ interface ApprovalCenterViewProps {
   ) => Promise<void>;
 }
 
+const PUBLIC_DEMO = import.meta.env.VITE_PUBLIC_DEMO === "true";
+
 const APPROVAL_STATUS_STYLES: Record<
   ApprovalRequestRecord["status"],
   { badge: string; dot: string; label: string }
@@ -133,6 +135,9 @@ export function ApprovalCenterView({
           </div>
         </div>
 
+        {PUBLIC_DEMO ? (
+          <p className="text-xs text-[#a1a1aa]">Read-only reviewer demo. Approval execution is disabled.</p>
+        ) : (
         <div className="flex flex-wrap items-center gap-3 text-xs">
           <div className="flex items-center gap-2 rounded-lg border border-[#27272a] bg-[#09090b] px-3 py-1.5">
             <UserCheck className="h-3.5 w-3.5 text-[#0ea5e9]" />
@@ -154,6 +159,7 @@ export function ApprovalCenterView({
             </select>
           </div>
         </div>
+        )}
       </div>
 
       {/* Queue Status Strip */}
@@ -206,8 +212,10 @@ export function ApprovalCenterView({
 
         {approvals.length === 0 ? (
           <div className="rounded-lg border border-dashed border-[#27272a] bg-[#09090b] p-6 text-center text-xs text-[#a1a1aa]">
-            No approval requests yet. Open any investigation recommendation and click{" "}
-            <strong className="text-[#f4f4f5]">Propose for Approval</strong>.
+            {PUBLIC_DEMO ? "No demo approval records. Operational writes are disabled." : (
+              <>No approval requests yet. Open any investigation recommendation and click{" "}
+                <strong className="text-[#f4f4f5]">Propose for Approval</strong>.</>
+            )}
           </div>
         ) : filteredApprovals.length === 0 ? (
           <div className="rounded-lg border border-dashed border-[#27272a] bg-[#09090b] p-6 text-center text-xs text-[#a1a1aa]">
@@ -305,7 +313,7 @@ export function ApprovalCenterView({
                       )}
                     </div>
 
-                    {item.status === "pending" && (
+                    {!PUBLIC_DEMO && item.status === "pending" && (
                       <div className="flex shrink-0 items-center gap-2">
                         <button
                           type="button"
