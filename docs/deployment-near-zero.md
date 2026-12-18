@@ -1,4 +1,4 @@
-# SentraOps — controlled portfolio demo on Cloud Run + Neon
+# SentraOps — controlled portfolio demo on Cloud Run + Supabase
 
 This is a deployment candidate, not a claim that it is already hosted. The public
 HTTPS entrypoint uses reviewer credentials. The original local Docker Compose
@@ -10,13 +10,13 @@ views remain; do not copy development records into them.
 
 ## Cost boundary
 
-Use a dedicated Google Cloud project with request-based billing and a Neon Free
+Use a dedicated Google Cloud project with request-based billing and a Supabase Free
 database in a nearby region. Cloud Run has a free allowance, not a guaranteed
 zero bill; Cloud Build, Artifact Registry, networking, Secret Manager, and Gemini
 may incur usage charges. Check the account's free quota and set budget alerts
 before any provisioning. A budget alert is not a spending cap. Enforce model
 quotas, rotate the reviewer password, keep min instances 0 and max instances 1,
-and stop the service if costs or traffic are unexpected. Don't upgrade Neon just
+and stop the service if costs or traffic are unexpected. Don't upgrade Supabase just
 because its free quota is reached.
 
 The single Cloud Run revision contains a gateway (8080), backend (8000),
@@ -27,29 +27,27 @@ The disabled ops sidecar does not receive write credentials or model keys.
 
 ## 1. Prepare fresh data (one-time; never clone a personal database)
 
-1. Create a new free Neon project and database, ideally in a region near Cloud
-   Run. Use its **direct**, non-pooler hostname and note its database and owner.
-   Require TLS with certificate verification. Check its storage allowance.
-2. In a new local checkout, create an ignored .env for this new database, using
-   POSTGRES_HOST (DNS only), POSTGRES_PORT=5432, POSTGRES_DB, POSTGRES_USER,
-   POSTGRES_PASSWORD, POSTGRES_READONLY_USER=nexusiq_readonly and a newly
-   generated POSTGRES_READONLY_PASSWORD. Do NOT reuse the existing local .env.
-   Use PGSSLMODE=verify-full and PGSSLROOTCERT=system in your shell if your
-   installed libpq supports the system trust store; otherwise use the local
-   trusted CA bundle path. Never disable certificate verification.
-3. As the new database owner, create the pgvector extension and the read-only
-   role (the versioned migrations expect this exact role name). In interactive psql:
+1. Create a new Free Supabase project in Mumbai (or another region near Cloud Run), keep its Data API disabled, and choose **Session pooler**, port 5432, for IPv4 compatibility. Download the project CA certificate from Database Settings. Use the exact pooler hostname and project ref shown by Connect. Never publish database passwords.
+2. Establish a verified TLS connection with psql:
 
-   ```sql
-   CREATE EXTENSION IF NOT EXISTS vector;
-   CREATE ROLE nexusiq_readonly LOGIN;
-   \password nexusiq_readonly
-   GRANT USAGE ON SCHEMA public TO nexusiq_readonly;
+   ```bash
+   psql "host=POOLER_HOST port=5432 dbname=postgres user=postgres.PROJECT_REF sslmode=verify-full sslrootcert=/path/to/prod-ca-2021.crt" -W
    ```
 
-   Enter the newly generated read-only password interactively. Ensure the
-   role can connect to this database and does not inherit write privileges.
-   If psql is not installed, use an equivalent secure SQL client.
+3. As the database owner, create pgvector and two separate application roles. Use interactive `\password` prompts (do not store passwords in SQL query history).
+
+   ```sql
+   CREATE EXTENSION IF NOT EXISTS vector WITH SCHEMA extensions;
+   CREATE ROLE nexusiq_readonly LOGIN NOINHERIT;
+   \password nexusiq_readonly
+   CREATE ROLE sentraops_app LOGIN NOINHERIT;
+   \password sentraops_app
+   GRANT USAGE ON SCHEMA public, extensions TO nexusiq_readonly, sentraops_app;
+   ALTER ROLE nexusiq_readonly SET search_path TO public, extensions;
+   ALTER ROLE sentraops_app SET search_path TO public, extensions;
+   ```
+
+   In a fresh checkout only, configure migration ownership with the pooler login `postgres.PROJECT_REF`. Use `POSTGRES_READONLY_USER=nexusiq_readonly.PROJECT_REF` and the dedicated read-only password. Set `PGSSLMODE=verify-full` and `PGSSLROOTCERT` to the downloaded trusted CA path. Never reuse the local development database password or unset verification. Set the session search path to `public,extensions` if needed before running migrations.
 
 4. From backend/ in the fresh checkout only:
 
@@ -70,12 +68,14 @@ The disabled ops sidecar does not receive write credentials or model keys.
    uv run python -m nexusiq.rag.ingest --review-limit 1500
    ```
 
-   Use a direct TLS psql connection as the demo owner to run
-   infra/cloud-run/restrict-demo-role.sql. This revokes read access to
-   investigations, approvals and audit logs from the MCP analytical role.
+   Use the verified TLS pooler connection as the demo owner to run
+   infra/cloud-run/restrict-demo-role.sql, followed by
+   infra/cloud-run/supabase-app-grants.sql. This removes the MCP role's
+   access to investigations, approvals and audit logs, and grants the
+   separate runtime role access only to demo tables and checkpoint creation.
    Verify count of orders = 99441 for full original dataset; knowledge chunks
    > 0; history/approvals/audit/operational actions initially empty; vector
-   extension present; database size below Neon limit. Check the readonly role
+   extension present; database size below the Supabase Free database limit. Check the readonly role
    can query analytics but cannot UPDATE orders or SELECT investigations.
    Do not use real operational systems or personal datasets.
 
@@ -87,7 +87,7 @@ checkout containing **only tracked source files** (no local .env/data files).
 
 ```bash
 PROJECT_ID="YOUR_DEDICATED_PROJECT_ID"
-REGION="us-central1"
+REGION="asia-south1"
 gcloud config set project "$PROJECT_ID"
 gcloud services enable run.googleapis.com artifactregistry.googleapis.com \
   cloudbuild.googleapis.com secretmanager.googleapis.com
@@ -104,7 +104,8 @@ Never paste them into GitHub, build arguments, frontend VITE variables or chat.
 
 | Secret name | Value |
 | --- | --- |
-| sentraops-db-rw | Fresh demo database owner password |
+| sentraops-db-rw | Dedicated sentraops_app role password (not postgres owner) |
+| sentraops-db-ca | Supabase CA certificate downloaded from Database Settings |
 | sentraops-db-ro | Fresh analytics role password |
 | sentraops-gemini | Dedicated quota-limited Gemini key |
 | sentraops-api-token | Random 64-character hex token |
@@ -122,10 +123,10 @@ For htpasswd, use a supported bcrypt htpasswd generator (Apache htpasswd -nB
 reviewer prompts for the password). Pipe its output to Secret Manager without
 committing the output. Keep the reviewer password in your own password manager.
 Store only the hash file in Secret Manager. Grant the runtime service account
-access only to the six demo secrets:
+access only to the seven demo secrets:
 
 ```bash
-for s in sentraops-db-rw sentraops-db-ro sentraops-gemini sentraops-api-token \
+for s in sentraops-db-rw sentraops-db-ro sentraops-db-ca sentraops-gemini sentraops-api-token \
          sentraops-approver-token sentraops-demo-auth; do
   gcloud secrets add-iam-policy-binding "$s" \
     --member="serviceAccount:$SA" --role="roles/secretmanager.secretAccessor"
@@ -147,13 +148,15 @@ the previously tested flash-lite model). The generated manifest references
 Secret Manager; it does not include plaintext secrets.
 
 ```bash
-DB_HOST="YOUR_DIRECT_NEON_HOST"
-DB_NAME="YOUR_DEMO_DATABASE"
-DB_USER="YOUR_DEMO_OWNER"
+DB_HOST="YOUR_SUPABASE_SESSION_POOLER_HOST"
+DB_NAME="postgres"
+DB_USER="sentraops_app.PROJECT_REF"
+DB_RO_USER="nexusiq_readonly.PROJECT_REF"
 MODEL="gemini-3.5-flash-lite"
 python3 infra/cloud-run/render_service.py \
   --image-root "$IMAGE_ROOT" --tag "$TAG" --service-account "$SA" \
   --db-host "$DB_HOST" --db-name "$DB_NAME" --db-user "$DB_USER" \
+  --db-readonly-user "$DB_RO_USER" --db-ca-secret sentraops-db-ca \
   --model "$MODEL" > /tmp/sentraops-service.json
 gcloud run services replace /tmp/sentraops-service.json --region "$REGION"
 URL="$(gcloud run services describe sentraops-demo --region "$REGION" --format='value(status.url)')"
@@ -177,7 +180,7 @@ analytics, prediction, starter investigations, knowledge citations and trace;
 verify a repeated completed question reuses a saved result. Test custom
 question rejection, forbidden approval proposal/decision, forbidden generic
 MCP endpoint and omitted/forged auth. Check CI, Cloud Run logs, latency, model
-usage and Neon storage. Cold-start RAG model downloads and prediction training
+usage and Supabase storage. Cold-start RAG model downloads and prediction training
 may need tuning before launch. Do not make the service public on failed checks.
 
 After private validation and explicit approval to publish this reviewer-gated

@@ -12,12 +12,22 @@ def main() -> None:
     parser.add_argument("--db-host", required=True)
     parser.add_argument("--db-name", required=True)
     parser.add_argument("--db-user", required=True)
+    parser.add_argument("--db-readonly-user", default="nexusiq_readonly")
+    parser.add_argument("--db-ca-secret", help="Secret Manager name of a database CA certificate")
     parser.add_argument("--model", default="gemini-3.5-flash-lite")
     args = parser.parse_args()
     if not re.fullmatch(r"[a-zA-Z0-9.-]+", args.db_host):
-        parser.error("Use the direct PostgreSQL DNS hostname, not a connection URL.")
+        parser.error("Use a PostgreSQL DNS hostname, not a connection URL.")
     if not re.fullmatch(r"[a-zA-Z0-9_.-]+", args.tag):
         parser.error("Invalid image tag.")
+    if args.db_host.endswith(".pooler.supabase.com"):
+        if not args.db_ca_secret:
+            parser.error("Supabase pooler connections require --db-ca-secret.")
+        for user in (args.db_user, args.db_readonly_user):
+            if not re.fullmatch(r"[a-zA-Z0-9_]+\.[a-z0-9]+", user):
+                parser.error("Supabase pooler users must be ROLE.PROJECT_REF.")
+        if args.db_user.split(".")[-1] != args.db_readonly_user.split(".")[-1]:
+            parser.error("Both database roles must use the same Supabase project ref.")
     if args.tag == "latest":
         parser.error("Use a commit-tagged image, not latest.")
 
@@ -39,8 +49,9 @@ def main() -> None:
         literal("POSTGRES_PORT", "5432"),
         literal("POSTGRES_DB", args.db_name),
         literal("PGSSLMODE", "verify-full"),
-        literal("PGSSLROOTCERT", "/etc/ssl/certs/ca-certificates.crt"),
-        literal("POSTGRES_READONLY_USER", "nexusiq_readonly"),
+        literal("PGSSLROOTCERT", "/secrets/db-ca/ca.crt" if args.db_ca_secret
+                else "/etc/ssl/certs/ca-certificates.crt"),
+        literal("POSTGRES_READONLY_USER", args.db_readonly_user),
         secret("POSTGRES_READONLY_PASSWORD", "sentraops-db-ro"),
         literal("APP_ENV", "production"),
         literal("OPS_EXECUTION_ENABLED", "false"),
@@ -117,6 +128,16 @@ def main() -> None:
             "traffic": [{"percent": 100, "latestRevision": True}],
         },
     }
+    if args.db_ca_secret:
+        spec = service["spec"]["template"]["spec"]
+        spec["volumes"].append({
+            "name": "db-ca",
+            "secret": {"secretName": args.db_ca_secret,
+                       "items": [{"key": "latest", "path": "ca.crt"}]},
+        })
+        for entry in spec["containers"]:
+            if entry["name"] in {"backend", "intel"}:
+                entry["volumeMounts"] = [{"name": "db-ca", "mountPath": "/secrets/db-ca"}]
     print(json.dumps(service, indent=2))
 
 

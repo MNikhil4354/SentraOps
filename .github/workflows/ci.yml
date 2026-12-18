@@ -81,3 +81,5 @@ jobs:
         run: |
           docker build -f infra/cloud-run/Dockerfile.gateway -t sentraops-gateway:ci .
           bash infra/cloud-run/test_gateway.sh
+      - name: Verify Cloud Run PostgreSQL TLS manifest
+        run: python3 infra/cloud-run/test_render_service.py
