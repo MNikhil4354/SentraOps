@@ -1,0 +1,14 @@
+# Public Portfolio Demo Compose Override
+# Disables operational mutations (OPS_EXECUTION_ENABLED=false) and tightens rate limits.
+# Usage:
+#   docker compose --project-name infra --env-file .env -f infra/docker-compose.yml -f infra/docker-compose.demo.yml up -d
+
+services:
+  backend:
+    environment:
+      APP_ENV: staging
+      OPS_EXECUTION_ENABLED: "false"
+      RATE_LIMIT_ENABLED: "true"
+      RATE_LIMIT_INVESTIGATIONS_PER_MIN: "6"
+      RATE_LIMIT_DEFAULT_PER_MIN: "60"
+      METRICS_CACHE_TTL_SECONDS: "600"

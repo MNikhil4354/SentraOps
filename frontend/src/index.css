@@ -1,0 +1,196 @@
+@import "tailwindcss";
+
+/* NexusIQ Enterprise Design System — Graphite & Sky */
+
+@theme {
+  --color-canvas: #09090b;
+  --color-sidebar: #101012;
+  --color-card: #141416;
+  --color-border: #27272a;
+  --color-accent: #0ea5e9;
+  --color-text-primary: #f4f4f5;
+  --color-text-secondary: #a1a1aa;
+  --color-success: #10b981;
+  --color-warning: #f59e0b;
+  --color-error: #f43f5e;
+}
+
+:root {
+  color-scheme: dark;
+  font-family: Inter, ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+
+  --bg-canvas: #09090b;
+  --bg-sidebar: #101012;
+  --bg-card: #141416;
+  --bg-elevated: #18181b;
+  --border-subtle: #27272a;
+  --border-strong: #3f3f46;
+  --accent: #0ea5e9;
+  --text-primary: #f4f4f5;
+  --text-secondary: #a1a1aa;
+  --success: #10b981;
+  --warning: #f59e0b;
+  --error: #f43f5e;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+}
+
+#root {
+  min-height: 100vh;
+}
+
+::selection {
+  background: rgba(14, 165, 233, 0.25);
+  color: #f4f4f5;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+button:not(:disabled) {
+  cursor: pointer;
+}
+
+button {
+  transition:
+    background-color 0.16s ease,
+    border-color 0.16s ease,
+    color 0.16s ease,
+    transform 0.12s ease,
+    opacity 0.16s ease;
+}
+
+button:not(:disabled):active {
+  transform: scale(0.985);
+}
+
+button:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+input,
+textarea,
+select {
+  accent-color: var(--accent);
+}
+
+/* Subtle Card Hover */
+.nexus-card-hover {
+  transition:
+    border-color 0.18s ease,
+    background-color 0.18s ease,
+    transform 0.18s ease;
+}
+
+.nexus-card-hover:hover {
+  border-color: #3f3f46;
+  background-color: #161619;
+}
+
+/* Custom Scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: #09090b;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #27272a;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #3f3f46;
+}
+
+/* Page & View Transitions */
+@keyframes nexusFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.nexus-fade-in {
+  animation: nexusFadeIn 0.22s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* Skeleton Shimmer */
+@keyframes nexusShimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+.nexus-skeleton {
+  background: linear-gradient(
+    90deg,
+    #1c1c20 0%,
+    #27272a 50%,
+    #1c1c20 100%
+  );
+  background-size: 200% 100%;
+  animation: nexusShimmer 1.6s ease-in-out infinite;
+}
+
+/* Indeterminate Progress Indicator */
+@keyframes nexusIndeterminate {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(350%);
+  }
+}
+
+.nexus-indeterminate-bar {
+  width: 32%;
+  animation: nexusIndeterminate 1.4s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  button:not(:disabled):active {
+    transform: none;
+  }
+}

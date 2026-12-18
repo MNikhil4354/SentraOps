@@ -1,0 +1,30 @@
+FROM python:3.12-slim
+
+WORKDIR /app
+
+RUN groupadd --system nexusiq && useradd --system --gid nexusiq --create-home nexusiq
+
+COPY --from=ghcr.io/astral-sh/uv:latest /uv /usr/local/bin/uv
+
+COPY backend/pyproject.toml backend/uv.lock* /app/backend/
+COPY backend/src /app/backend/src
+COPY mcp_servers /app/mcp_servers
+
+WORKDIR /app/backend
+RUN uv sync --frozen --no-dev || uv sync --no-dev
+RUN chown -R nexusiq:nexusiq /app
+
+USER nexusiq
+
+ARG MCP_SERVER=olist_intel
+ARG MCP_PORT=8001
+ENV MCP_SERVER=${MCP_SERVER}
+ENV MCP_PORT=${MCP_PORT}
+ENV PYTHONPATH=/app/backend/src:/app
+
+EXPOSE ${MCP_PORT}
+
+HEALTHCHECK --interval=15s --timeout=5s --start-period=15s --retries=3 \
+  CMD ["/app/backend/.venv/bin/python", "-c", "import os, socket; s=socket.create_connection(('127.0.0.1', int(os.environ.get('MCP_PORT', '8001'))), timeout=3); s.close()"]
+
+CMD ["sh", "-c", "/app/backend/.venv/bin/python /app/mcp_servers/${MCP_SERVER}/server.py --transport streamable-http --host 0.0.0.0 --port ${MCP_PORT}"]

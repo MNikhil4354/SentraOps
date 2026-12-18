@@ -1,0 +1,128 @@
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    container_name: nexusiq-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-nexusiq}
+      POSTGRES_USER: ${POSTGRES_USER:-nexusiq_admin}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-nexusiq_dev_password}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - nexusiq_pgdata:/var/lib/postgresql/data
+      - ./postgres/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-nexusiq_admin} -d ${POSTGRES_DB:-nexusiq}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  olist-intel-mcp:
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile.mcp
+      args:
+        MCP_SERVER: olist_intel
+        MCP_PORT: "8001"
+    container_name: nexusiq-olist-intel-mcp
+    restart: unless-stopped
+    environment:
+      APP_ENV: ${APP_ENV:-development}
+      OLIST_AS_OF_DATE: ${OLIST_AS_OF_DATE:-2018-08-31}
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: "5432"
+      POSTGRES_DB: ${POSTGRES_DB:-nexusiq}
+      POSTGRES_USER: ${POSTGRES_USER:-nexusiq_admin}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-nexusiq_dev_password}
+      POSTGRES_READONLY_USER: ${POSTGRES_READONLY_USER:-nexusiq_readonly}
+      POSTGRES_READONLY_PASSWORD: ${POSTGRES_READONLY_PASSWORD:-nexusiq_ro_dev_password}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "8001:8001"
+
+  olist-ops-mcp:
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile.mcp
+      args:
+        MCP_SERVER: olist_ops
+        MCP_PORT: "8002"
+    container_name: nexusiq-olist-ops-mcp
+    restart: unless-stopped
+    environment:
+      APP_ENV: ${APP_ENV:-development}
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: "5432"
+      POSTGRES_DB: ${POSTGRES_DB:-nexusiq}
+      POSTGRES_USER: ${POSTGRES_USER:-nexusiq_admin}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-nexusiq_dev_password}
+      POSTGRES_READONLY_USER: ${POSTGRES_READONLY_USER:-nexusiq_readonly}
+      POSTGRES_READONLY_PASSWORD: ${POSTGRES_READONLY_PASSWORD:-nexusiq_ro_dev_password}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "8002:8002"
+
+  backend:
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile.backend
+    container_name: nexusiq-backend
+    restart: unless-stopped
+    environment:
+      APP_ENV: ${APP_ENV:-development}
+      APP_NAME: ${APP_NAME:-NexusIQ}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      OLIST_AS_OF_DATE: ${OLIST_AS_OF_DATE:-2018-08-31}
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: "5432"
+      POSTGRES_DB: ${POSTGRES_DB:-nexusiq}
+      POSTGRES_USER: ${POSTGRES_USER:-nexusiq_admin}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-nexusiq_dev_password}
+      POSTGRES_READONLY_USER: ${POSTGRES_READONLY_USER:-nexusiq_readonly}
+      POSTGRES_READONLY_PASSWORD: ${POSTGRES_READONLY_PASSWORD:-nexusiq_ro_dev_password}
+      LLM_PROVIDER: ${LLM_PROVIDER:-google}
+      LLM_FAST_MODEL: ${LLM_FAST_MODEL:-gemini-3.5-flash-lite}
+      LLM_REASONING_MODEL: ${LLM_REASONING_MODEL:-gemini-3.5-flash}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      LLM_TIMEOUT_SECONDS: ${LLM_TIMEOUT_SECONDS:-45}
+      LLM_MAX_RETRIES: ${LLM_MAX_RETRIES:-2}
+      MCP_TRANSPORT: streamable-http
+      MCP_OLIST_INTEL_URL: http://olist-intel-mcp:8001/mcp
+      MCP_OLIST_OPS_URL: http://olist-ops-mcp:8002/mcp
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173,http://127.0.0.1:5173}
+      API_AUTH_TOKEN: ${API_AUTH_TOKEN:-}
+      OPS_APPROVER_TOKEN: ${OPS_APPROVER_TOKEN:-}
+      OPS_EXECUTION_ENABLED: ${OPS_EXECUTION_ENABLED:-true}
+      RATE_LIMIT_ENABLED: ${RATE_LIMIT_ENABLED:-true}
+      METRICS_CACHE_TTL_SECONDS: ${METRICS_CACHE_TTL_SECONDS:-300}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      olist-intel-mcp:
+        condition: service_healthy
+      olist-ops-mcp:
+        condition: service_healthy
+    ports:
+      - "8000:8000"
+
+  frontend:
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile.frontend
+      args:
+        VITE_API_URL: ${VITE_API_URL:-http://127.0.0.1:8000}
+    container_name: nexusiq-frontend
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "5173:80"
+
+volumes:
+  nexusiq_pgdata:
