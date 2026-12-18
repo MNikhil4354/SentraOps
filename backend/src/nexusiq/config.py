@@ -4,6 +4,7 @@ from datetime import date
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal
+from urllib.parse import quote
 
 from pydantic import Field, computed_field
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -57,6 +58,7 @@ class Settings(BaseSettings):
     api_auth_token: str = ""
     ops_approver_token: str = ""
     ops_execution_enabled: bool = True
+    demo_readonly: bool = False
     rate_limit_enabled: bool = True
     rate_limit_default_per_min: int = Field(default=120, ge=1)
     rate_limit_investigations_per_min: int = Field(default=15, ge=1)
@@ -69,7 +71,8 @@ class Settings(BaseSettings):
     def database_dsn(self) -> str:
         """Primary read-write DSN used for migrations, checkpoints, and writes."""
         return (
-            f"postgresql://{self.postgres_user}:{self.postgres_password}"
+            f"postgresql://{quote(self.postgres_user, safe='')}:"
+            f"{quote(self.postgres_password, safe='')}"
             f"@{self.postgres_host}:{self.postgres_port}/{self.postgres_db}"
         )
 
@@ -78,7 +81,8 @@ class Settings(BaseSettings):
     def readonly_database_dsn(self) -> str:
         """Least-privilege read-only DSN used by analytical SQL & MCP tools."""
         return (
-            f"postgresql://{self.postgres_readonly_user}:{self.postgres_readonly_password}"
+            f"postgresql://{quote(self.postgres_readonly_user, safe='')}:"
+            f"{quote(self.postgres_readonly_password, safe='')}"
             f"@{self.postgres_host}:{self.postgres_port}/{self.postgres_db}"
         )
 
@@ -98,6 +102,8 @@ class Settings(BaseSettings):
                 )
             if "*" in self.cors_origins:
                 issues.append("Wildcard CORS_ORIGINS ('*') is disallowed in staging/production.")
+        if self.demo_readonly and self.ops_execution_enabled:
+            issues.append("DEMO_READONLY requires OPS_EXECUTION_ENABLED=false.")
         return issues
 
 

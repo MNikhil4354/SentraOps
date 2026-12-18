@@ -19,6 +19,12 @@ from nexusiq.mcp_clients.manager import OlistMCPClientManager
 
 router = APIRouter(prefix="/investigations", tags=["investigations"])
 
+DEMO_QUESTIONS = frozenset({
+    "Why did Olist revenue decrease this month?",
+    "Which states breach our delivery SLA policies and have the lowest review scores?",
+    "What caused low customer review scores in RJ and MA?",
+})
+
 
 class InvestigationRequest(BaseModel):
     """Input payload to launch a new SentraOps business investigation."""
@@ -81,6 +87,14 @@ async def run_investigation(
         limit=settings.rate_limit_investigations_per_min,
     )
 
+    if settings.demo_readonly and (
+        payload.question.strip() not in DEMO_QUESTIONS or payload.tenant_id != "olist_default"
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Choose one of the three provided reviewer demo questions.",
+        )
+
     pool = getattr(request.app.state, "db_pool", None)
     mcp_manager: OlistMCPClientManager = request.app.state.mcp_manager
     llm_gateway: LLMGateway = getattr(
@@ -101,6 +115,27 @@ async def run_investigation(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail="Question must contain at least 5 non-whitespace characters.",
         )
+
+    if settings.demo_readonly:
+        # Fixed questions over a historical snapshot can reuse completed results.
+        # This also bounds stored demo history; one Cloud Run instance with
+        # concurrency 1 serializes initial requests.
+        async with pool.connection() as conn:
+            async with conn.cursor(row_factory=dict_row) as cur:
+                await cur.execute(
+                    """
+                    SELECT investigation_id, thread_id, question, plan,
+                           analytics_summary, report, trace_steps
+                    FROM investigations
+                    WHERE question = %s AND tenant_id = 'olist_default'
+                      AND status = 'completed'
+                    ORDER BY created_at DESC LIMIT 1
+                    """,
+                    (cleaned_question,),
+                )
+                existing = await cur.fetchone()
+        if existing is not None:
+            return dict(existing)
 
     investigation_id = f"inv_{uuid4().hex[:12]}"
     thread_id = f"thread_{uuid4().hex[:12]}"

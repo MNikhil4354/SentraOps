@@ -1,0 +1,70 @@
+# Only publicly reachable Cloud Run container.
+limit_req_zone $server_name zone=demo_general:1m rate=10r/s;
+map $request_method $investigation_limit_key {
+    default "";
+    POST $server_name;
+}
+limit_req_zone $investigation_limit_key zone=demo_post:1m rate=1r/m;
+map "$request_method:$http_sec_fetch_site" $cross_origin_write {
+    default 0;
+    "POST:same-origin" 0;
+    ~^POST: 1;
+}
+
+server {
+    listen 8080;
+    server_name _;
+    root /usr/share/nginx/html;
+    index index.html;
+
+    auth_basic "SentraOps reviewer demo";
+    auth_basic_user_file /secrets/demo-auth/htpasswd;
+    limit_req zone=demo_general burst=30 nodelay;
+    limit_req_status 429;
+    client_max_body_size 8k;
+    server_tokens off;
+
+    add_header X-Content-Type-Options nosniff always;
+    add_header X-Frame-Options DENY always;
+    add_header Referrer-Policy no-referrer always;
+    add_header Cache-Control "private, no-store" always;
+    add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'" always;
+
+    proxy_http_version 1.1;
+    proxy_set_header Authorization "Bearer ${API_AUTH_TOKEN}";
+    proxy_set_header X-Ops-Approver-Token "";
+    proxy_set_header X-User-Role analyst;
+    proxy_set_header X-User-Id demo_reviewer;
+    proxy_set_header X-Forwarded-For 127.0.0.1;
+    proxy_set_header X-Forwarded-Proto https;
+    proxy_set_header Host 127.0.0.1:8000;
+    proxy_read_timeout 295s;
+
+    location = /healthz {
+        auth_basic off;
+        access_log off;
+        return 200 "ok\n";
+    }
+
+    # Exact route allowlist; no direct SQL, MCP tools, docs, or operational writes.
+    location = /api/investigations {
+        if ($request_method !~ ^(GET|POST)$) { return 405; }
+        if ($cross_origin_write) { return 403; }
+        limit_req zone=demo_general burst=30 nodelay;
+        limit_req zone=demo_post;
+        rewrite ^/api(/.*)$ $1 break;
+        proxy_pass http://127.0.0.1:8000;
+    }
+
+    location ~ ^/api/(health|metrics/overview|predictions/delivery-risk|ops/approvals|ops/audit-logs|investigations/inv_[a-zA-Z0-9_-]+)$ {
+        if ($request_method != GET) { return 405; }
+        rewrite ^/api(/.*)$ $1 break;
+        proxy_pass http://127.0.0.1:8000;
+    }
+
+    location /api/ { return 403; }
+    location = /api { return 403; }
+    location / {
+        try_files $uri $uri/ /index.html;
+    }
+}

@@ -77,3 +77,7 @@ jobs:
           docker build -f infra/Dockerfile.frontend -t nexusiq-frontend:ci .
           docker build -f infra/Dockerfile.mcp --build-arg MCP_SERVER=olist_intel --build-arg MCP_PORT=8001 -t nexusiq-olist-intel-mcp:ci .
           docker build -f infra/Dockerfile.mcp --build-arg MCP_SERVER=olist_ops --build-arg MCP_PORT=8002 -t nexusiq-olist-ops-mcp:ci .
+      - name: Build and smoke-test reviewer gateway
+        run: |
+          docker build -f infra/cloud-run/Dockerfile.gateway -t sentraops-gateway:ci .
+          bash infra/cloud-run/test_gateway.sh

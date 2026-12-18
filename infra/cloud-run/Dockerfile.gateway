@@ -1,0 +1,16 @@
+FROM node:22-alpine AS builder
+WORKDIR /app
+ENV VITE_API_URL=/api
+ENV VITE_PUBLIC_DEMO=true
+COPY frontend/package*.json ./
+RUN npm ci
+COPY frontend/ ./
+RUN npm run build
+
+FROM nginx:1.27-alpine
+ENV NGINX_ENVSUBST_FILTER=^API_AUTH_TOKEN$
+COPY --from=builder /app/dist /usr/share/nginx/html
+COPY infra/cloud-run/nginx.conf.template /etc/nginx/templates/default.conf.template
+COPY infra/cloud-run/05-check-demo-secrets.sh /docker-entrypoint.d/05-check-demo-secrets.sh
+RUN chmod 755 /docker-entrypoint.d/05-check-demo-secrets.sh
+EXPOSE 8080
