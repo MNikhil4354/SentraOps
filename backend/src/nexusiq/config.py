@@ -22,7 +22,7 @@ class Settings(BaseSettings):
     )
 
     app_env: Literal["development", "staging", "production", "test"] = "development"
-    app_name: str = "NexusIQ"
+    app_name: str = "SentraOps"
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
     log_level: str = "INFO"
 

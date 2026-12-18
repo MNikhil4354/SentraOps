@@ -1,1 +1,1 @@
-"""API routers for NexusIQ."""
+"""API routers for SentraOps."""

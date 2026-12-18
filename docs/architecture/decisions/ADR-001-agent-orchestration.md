@@ -4,7 +4,7 @@
 **Date:** 2026-12-12
 
 ## Context
-NexusIQ's Investigation Engine must understand natural-language business questions, plan multi-step investigations, run parallel SQL and document retrieval, execute deterministic statistical/ML checks, loop when evidence is weak, pause for human approval on consequential write actions, and recover cleanly from failures.
+SentraOps's Investigation Engine must understand natural-language business questions, plan multi-step investigations, run parallel SQL and document retrieval, execute deterministic statistical/ML checks, loop when evidence is weak, pause for human approval on consequential write actions, and recover cleanly from failures.
 
 ## Requirements
 - Explicit, inspectable state transitions with cyclic conditional loops (bounded retries)
@@ -37,4 +37,4 @@ LangGraph provides the exact balance of deterministic control flow, durable Post
 - Coupling to LangChain Core message/model abstractions (`BaseChatModel`).
 
 ## Revisit Conditions
-Revisit if NexusIQ evolves into cross-organization agent-to-agent (A2A) federation requiring Google ADK/A2A natively, or if workflows become purely linear ETL pipelines where plain Python suffices.
+Revisit if SentraOps evolves into cross-organization agent-to-agent (A2A) federation requiring Google ADK/A2A natively, or if workflows become purely linear ETL pipelines where plain Python suffices.

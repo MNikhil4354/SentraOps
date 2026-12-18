@@ -1,1 +1,1 @@
-"""Core security and governance utilities for NexusIQ."""
+"""Core security and governance utilities for SentraOps."""

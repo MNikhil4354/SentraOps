@@ -49,7 +49,7 @@ FORBIDDEN_EXPRESSIONS: tuple[type[exp.Expression], ...] = (
 
 
 class UnsafeSQLError(ValueError):
-    """Raised when a SQL query violates NexusIQ's read-only analytical policy."""
+    """Raised when a SQL query violates SentraOps's read-only analytical policy."""
 
 
 def validate_and_bound_sql(sql: str, max_rows: int = 200) -> str:

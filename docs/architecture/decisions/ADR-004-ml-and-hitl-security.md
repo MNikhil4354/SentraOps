@@ -4,7 +4,7 @@
 **Date:** 2026-12-12
 
 ## Context
-NexusIQ needs predictive risk scoring (identifying late deliveries and operational anomalies before complaints occur) and safe autonomous execution (issuing seller SLA warnings or carrier escalations without giving an LLM unchecked write authority).
+SentraOps needs predictive risk scoring (identifying late deliveries and operational anomalies before complaints occur) and safe autonomous execution (issuing seller SLA warnings or carrier escalations without giving an LLM unchecked write authority).
 
 ## Requirements
 - Out-of-time evaluation with zero target leakage

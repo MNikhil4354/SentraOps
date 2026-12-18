@@ -1,8 +1,10 @@
-# NexusIQ — Enterprise AI Intelligence & Autonomous Operations Platform
+# SentraOps — Enterprise Agentic Intelligence & Operations Platform
 
-**NexusIQ** is an evidence-backed enterprise intelligence and approval-gated operations prototype built on real-world e-commerce operations data (**Olist Brazilian E-Commerce**, historical dataset spanning `2016-09` through `2018-08`).
+> **From Intelligence to Action**
 
-> **Research Demo Notice:** NexusIQ operates on historical Olist data (`2016–2018`) with simulated operational policies (`POL-SLA-01`, `POL-LOG-02`, `POL-CX-03`, `POL-REV-04`) and simulated database-backed execution actions. It is not a live enterprise ERP/WMS system.
+**SentraOps** is an evidence-backed enterprise intelligence and approval-gated operations prototype built on real-world e-commerce operations data (**Olist Brazilian E-Commerce**, historical dataset spanning `2016-09` through `2018-08`).
+
+> **Research Demo Notice:** SentraOps operates on historical Olist data (`2016–2018`) with simulated operational policies (`POL-SLA-01`, `POL-LOG-02`, `POL-CX-03`, `POL-REV-04`) and simulated database-backed execution actions. It is not a live enterprise ERP/WMS system.
 
 ---
 
@@ -215,3 +217,11 @@ npm run build
 ## Deployment
 
 For Google Cloud Run + Cloud SQL (`pgvector`) + Secret Manager deployment steps, see [docs/deployment-cloud-run.md](docs/deployment-cloud-run.md). Ensure `APP_ENV=production`, `API_AUTH_TOKEN`, `OPS_APPROVER_TOKEN`, strong PostgreSQL passwords, and explicit `CORS_ORIGINS` are configured via Secret Manager before exposing any endpoint.
+
+### Publishing to GitHub (`SentraOps`)
+
+Create an empty public repository named `SentraOps` on GitHub, then push `main`:
+```powershell
+git remote add origin https://github.com/<your-github-username>/SentraOps.git
+git push -u origin main
+```

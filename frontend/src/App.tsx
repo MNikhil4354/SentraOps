@@ -68,24 +68,24 @@ const TAB_HEADER_COPY: Record<
   { eyebrow: string; title: string; subtitle: string }
 > = {
   overview: {
-    eyebrow: "NEXUSIQ / OPERATIONS OVERVIEW",
+    eyebrow: "SENTRAOPS / OPERATIONS OVERVIEW",
     title: "Operations intelligence at a glance.",
-    subtitle: "Historical Olist data · 2016–2018 · Simulated operational policies and actions",
+    subtitle: "From Intelligence to Action · Historical Olist data (2016–2018)",
   },
   investigations: {
-    eyebrow: "NEXUSIQ / AGENTIC INVESTIGATION ENGINE",
+    eyebrow: "SENTRAOPS / AGENTIC INVESTIGATION ENGINE",
     title: "Investigate with evidence.",
-    subtitle: "Historical Olist data · 2016–2018 · Deterministic analytics + LangGraph + MCP",
+    subtitle: "From Intelligence to Action · Deterministic analytics + LangGraph + MCP",
   },
   predictive: {
-    eyebrow: "NEXUSIQ / PREDICTIVE RISK & ANOMALIES",
+    eyebrow: "SENTRAOPS / PREDICTIVE RISK & ANOMALIES",
     title: "Understand delivery risk.",
-    subtitle: "Historical Olist data · 2016–2018 · Out-of-time Scikit-learn scoring",
+    subtitle: "From Intelligence to Action · Out-of-time Scikit-learn scoring",
   },
   approvals: {
-    eyebrow: "NEXUSIQ / HUMAN APPROVAL GATE",
+    eyebrow: "SENTRAOPS / HUMAN APPROVAL GATE",
     title: "Review operational decisions.",
-    subtitle: "Historical Olist data · 2016–2018 · Simulated operational policies and actions",
+    subtitle: "From Intelligence to Action · Simulated operational policies and actions",
   },
 };
 
@@ -138,7 +138,7 @@ export default function App() {
       setError(
         err instanceof Error
           ? `${err.message} — Check the API connection and database readiness.`
-          : "Cannot reach NexusIQ backend."
+          : "Cannot reach SentraOps backend."
       );
     } finally {
       setInitialLoading(false);
@@ -547,7 +547,7 @@ export default function App() {
                       className="mb-2.5 flex items-center gap-2 text-sm font-semibold tracking-tight text-[#f4f4f5]"
                     >
                       <Sparkles className="h-4 w-4 text-[#0ea5e9]" />
-                      Ask NexusIQ Investigation Engine
+                      Ask SentraOps Investigation Engine
                     </label>
                     <div className="flex flex-col gap-2.5 sm:flex-row">
                       <div className="relative flex-1">

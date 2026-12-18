@@ -4,7 +4,7 @@
 **Date:** 2026-12-12
 
 ## Context
-NexusIQ requires realistic relational business data (orders, customers, products, sellers, payments, fulfillment timestamps) paired with unstructured text to demonstrate cross-system investigation, anomaly detection, hybrid RAG, and predictive modeling.
+SentraOps requires realistic relational business data (orders, customers, products, sellers, payments, fulfillment timestamps) paired with unstructured text to demonstrate cross-system investigation, anomaly detection, hybrid RAG, and predictive modeling.
 
 ## Requirements
 - Normalized multi-table relational integrity (1-to-many orders, items, payments, reviews)

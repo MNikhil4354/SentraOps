@@ -1,4 +1,4 @@
-"""NexusIQ Enterprise AI Intelligence & Autonomous Operations Platform."""
+"""SentraOps — Enterprise Agentic Intelligence & Operations Platform."""
 
 import asyncio
 import sys

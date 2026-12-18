@@ -1,1 +1,1 @@
-"""Database package for NexusIQ."""
+"""Database package for SentraOps."""

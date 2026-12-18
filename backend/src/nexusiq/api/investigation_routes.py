@@ -21,7 +21,7 @@ router = APIRouter(prefix="/investigations", tags=["investigations"])
 
 
 class InvestigationRequest(BaseModel):
-    """Input payload to launch a new NexusIQ business investigation."""
+    """Input payload to launch a new SentraOps business investigation."""
 
     question: str = Field(min_length=5, max_length=1000)
     tenant_id: str = Field(

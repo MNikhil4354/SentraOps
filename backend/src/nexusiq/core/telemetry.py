@@ -1,4 +1,4 @@
-"""OpenTelemetry tracing setup and span helpers for NexusIQ."""
+"""OpenTelemetry tracing setup and span helpers for SentraOps."""
 
 from __future__ import annotations
 

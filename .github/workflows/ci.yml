@@ -1,4 +1,4 @@
-name: NexusIQ CI
+name: SentraOps CI
 
 on:
   push:

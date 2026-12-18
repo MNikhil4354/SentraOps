@@ -101,14 +101,14 @@ export function Sidebar({
             }`}
           >
             <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#0ea5e9]/35 bg-[#0ea5e9]/10 text-sm font-semibold tracking-tight text-[#0ea5e9]">
-              N
+              S
             </div>
             <div className="min-w-0">
               <div className="truncate text-sm font-semibold tracking-tight text-[#f4f4f5]">
-                NexusIQ
+                SentraOps
               </div>
               <div className="truncate text-[11px] text-[#a1a1aa]">
-                Agentic Operations
+                From Intelligence to Action
               </div>
             </div>
           </div>
@@ -146,9 +146,9 @@ export function Sidebar({
           <div className="hidden justify-center border-b border-[#27272a]/70 py-3 md:flex">
             <div className="group relative">
               <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#0ea5e9]/35 bg-[#0ea5e9]/10 text-sm font-semibold text-[#0ea5e9]">
-                N
+                S
               </div>
-              <CollapsedTooltip label="NexusIQ — Agentic Operations" />
+              <CollapsedTooltip label="SentraOps — From Intelligence to Action" />
             </div>
           </div>
         )}

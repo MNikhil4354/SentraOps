@@ -1,6 +1,6 @@
-# Deploying NexusIQ to Google Cloud Run
+# Deploying SentraOps to Google Cloud Run
 
-This guide outlines how to deploy NexusIQ's containerized services (`infra/Dockerfile.backend`, `infra/Dockerfile.mcp`, `infra/Dockerfile.frontend`) onto **Google Cloud Run + Cloud SQL (PostgreSQL + pgvector) + Secret Manager**.
+This guide outlines how to deploy SentraOps's containerized services (`infra/Dockerfile.backend`, `infra/Dockerfile.mcp`, `infra/Dockerfile.frontend`) onto **Google Cloud Run + Cloud SQL (PostgreSQL + pgvector) + Secret Manager**.
 
 ## 1. Prerequisites
 - Google Cloud project with **Cloud Run**, **Artifact Registry**, **Cloud SQL Admin**, and **Secret Manager** APIs enabled.

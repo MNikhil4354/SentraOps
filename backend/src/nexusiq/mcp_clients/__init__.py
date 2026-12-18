@@ -1,1 +1,1 @@
-"""MCP client integrations for NexusIQ."""
+"""MCP client integrations for SentraOps."""

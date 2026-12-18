@@ -75,7 +75,7 @@ services:
     restart: unless-stopped
     environment:
       APP_ENV: ${APP_ENV:-development}
-      APP_NAME: ${APP_NAME:-NexusIQ}
+      APP_NAME: ${APP_NAME:-SentraOps}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       OLIST_AS_OF_DATE: ${OLIST_AS_OF_DATE:-2018-08-31}
       POSTGRES_HOST: postgres

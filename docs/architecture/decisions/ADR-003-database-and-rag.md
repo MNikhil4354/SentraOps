@@ -4,7 +4,7 @@
 **Date:** 2026-12-12
 
 ## Context
-NexusIQ needs ACID storage for relational business records, semantic + keyword search for documents/reviews, durable LangGraph checkpoints, and append-only audit logs—without premature infrastructure sprawl.
+SentraOps needs ACID storage for relational business records, semantic + keyword search for documents/reviews, durable LangGraph checkpoints, and append-only audit logs—without premature infrastructure sprawl.
 
 ## Requirements
 - Relational SQL joins and aggregations across ~100k+ records

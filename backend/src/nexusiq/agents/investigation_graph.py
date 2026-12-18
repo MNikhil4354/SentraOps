@@ -53,7 +53,7 @@ def build_investigation_graph(
         structured_llm = model.with_structured_output(InvestigationPlan)
         sys_msg = SystemMessage(
             content=(
-                "You are NexusIQ's Investigation Planner. Convert the user's business question "
+                "You are SentraOps's Investigation Planner. Convert the user's business question "
                 f"into a structured investigation plan anchored to OLIST_AS_OF_DATE="
                 f"{state['as_of_date']} (the Olist dataset spans 2016-09 through 2018-08). "
                 "When the user says 'this month' or 'latest month', use target_month='2018-08' "
@@ -206,7 +206,7 @@ def build_investigation_graph(
 
         sys_msg = SystemMessage(
             content=(
-                "You are NexusIQ's Root-Cause & Evidence Validator. Synthesize an executive, "
+                "You are SentraOps's Root-Cause & Evidence Validator. Synthesize an executive, "
                 "strictly evidence-backed investigation report.\n"
                 "Rules:\n"
                 "1. Never invent numbers; cite exact BRL values, percentages, p-values, and "

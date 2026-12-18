@@ -1,9 +1,9 @@
-# NexusIQ — Principal AI Engineer Interview Defense Guide
+# SentraOps — Principal AI Engineer Interview Defense Guide
 
 Use these concise answers to defend every major design choice in interviews.
 
 ## 1. Why LangGraph instead of CrewAI, OpenAI Agents SDK, or Google ADK?
-- **Answer:** NexusIQ runs stateful, auditable financial and operational investigations—not role-playing chats. LangGraph gives us explicit cyclic state machines (`StateGraph`), deterministic Python/SciPy nodes alongside LLM nodes, bounded loops (`iterations < 1`), and Postgres-backed checkpointing (`AsyncPostgresSaver`) for crash recovery and human-in-the-loop approvals, without locking into one LLM vendor.
+- **Answer:** SentraOps runs stateful, auditable financial and operational investigations—not role-playing chats. LangGraph gives us explicit cyclic state machines (`StateGraph`), deterministic Python/SciPy nodes alongside LLM nodes, bounded loops (`iterations < 1`), and Postgres-backed checkpointing (`AsyncPostgresSaver`) for crash recovery and human-in-the-loop approvals, without locking into one LLM vendor.
 
 ## 2. Why only 3–4 cognitive LLM nodes instead of 8 specialist agents?
 - **Answer:** Autonomous agent handoffs multiply latency, token burn, and compounding hallucinations. Arithmetic, statistical significance (Welch's t-test), variance decomposition, and ML risk scoring belong in deterministic Python/SQL nodes—never inside LLM prompts.

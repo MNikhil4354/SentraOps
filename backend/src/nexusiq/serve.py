@@ -15,8 +15,8 @@ def selector_loop_factory(_use_subprocess: bool = False) -> asyncio.AbstractEven
 
 
 def main() -> None:
-    """Run NexusIQ FastAPI server with psycopg-compatible event loop."""
-    parser = argparse.ArgumentParser(description="Run NexusIQ FastAPI server.")
+    """Run SentraOps FastAPI server with psycopg-compatible event loop."""
+    parser = argparse.ArgumentParser(description="Run SentraOps FastAPI server.")
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8000)
     args = parser.parse_args()

@@ -1,4 +1,4 @@
-# NexusIQ: review and learning guide
+# SentraOps: review and learning guide
 
 ## Run locally (Windows PowerShell)
 From the project root, copy `.env.example` to `.env` and configure a fresh Gemini key and model IDs available to your account. Keep development database credentials consistent with `infra/postgres/init.sql`. Install Docker Desktop, Python 3.12, uv and Node.js 22 first.
@@ -42,7 +42,7 @@ Open http://localhost:5173 and http://127.0.0.1:8000/docs. Check /health before 
 - `.github/workflows/ci.yml`: lint, typecheck, unit tests, frontend build. No automatic deployment.
 
 ## Interview pitch
-NexusIQ is an enterprise intelligence prototype that combines historical e-commerce data, stateful AI investigation, deterministic analytics, hybrid RAG, predictive risk and simulated approval-controlled interventions. LangGraph controls the workflow; Gemini plans and synthesizes; MCP exposes reusable tools; PostgreSQL stores structured records and vectors. I chose a single database to reduce operational complexity. The current demo is not production-ready.
+SentraOps is an enterprise intelligence prototype that combines historical e-commerce data, stateful AI investigation, deterministic analytics, hybrid RAG, predictive risk and simulated approval-controlled interventions. LangGraph controls the workflow; Gemini plans and synthesizes; MCP exposes reusable tools; PostgreSQL stores structured records and vectors. I chose a single database to reduce operational complexity. The current demo is not production-ready.
 
 ## Review changes and limits
 Added dashboard hero and historical/demo labeling, keyboard focus styles, approval tab error handling, configurable CORS and a portable API-key error message. Original architecture preserved. Python syntax compilation passed. Frontend build was blocked by missing cached npm dependencies; live Gemini, database, Docker, and integration tests were not verified. Raw CSVs and environment secrets excluded from revised source ZIP. Do not deploy publicly until real authentication, server-derived roles, tenant isolation, rate limits, secret management, and approval recovery are implemented and tested. CORS is not authentication. Verify model IDs with your provider. README metrics are reported results, not independently reproduced. Outcome measurement is a product goal, not a verified complete implementation. Olist data license and attribution must be respected.

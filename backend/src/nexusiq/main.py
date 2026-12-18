@@ -66,7 +66,10 @@ def create_app() -> FastAPI:
     app = FastAPI(
         title=settings.app_name,
         version=__version__,
-        description="Enterprise AI Intelligence & Autonomous Operations Platform",
+        description=(
+            "SentraOps — Enterprise Agentic Intelligence & Operations Platform. "
+            "From Intelligence to Action."
+        ),
         lifespan=lifespan,
     )
 

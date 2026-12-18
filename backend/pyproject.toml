@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "nexusiq"
 version = "0.1.0"
-description = "NexusIQ Enterprise AI Intelligence & Autonomous Operations Platform"
+description = "SentraOps — Enterprise Agentic Intelligence & Operations Platform"
 requires-python = ">=3.12"
 dependencies = [
     "fastapi>=0.115.0",

@@ -74,7 +74,7 @@ def get_schema_overview() -> str:
     """Catalog of Olist enterprise tables and canonical KPI definitions."""
     settings = get_settings()
     return (
-        f"NexusIQ Enterprise Schema Overview (Olist Real-World Dataset)\n"
+        f"SentraOps Enterprise Schema Overview (Olist Real-World Dataset)\n"
         f"Reference Anchor Date (OLIST_AS_OF_DATE): {settings.olist_as_of_date.isoformat()}\n\n"
         "Core Tables (PostgreSQL, Read-Only):\n"
         "- orders (order_id, customer_id, order_status, order_purchase_timestamp,\n"

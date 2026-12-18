@@ -1,4 +1,4 @@
-"""Golden Scenario Evaluation Suite for NexusIQ (Phase 10 Production Engineering).
+"""Golden Scenario Evaluation Suite for SentraOps (Phase 10 Production Engineering).
 
 Measures factual accuracy, statistical correctness, RAG recall, and security enforcement
 across ground-truth Olist enterprise scenarios.

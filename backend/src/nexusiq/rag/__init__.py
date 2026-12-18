@@ -1,1 +1,1 @@
-"""Hybrid RAG package for NexusIQ."""
+"""Hybrid RAG package for SentraOps."""

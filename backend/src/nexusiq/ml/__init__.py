@@ -1,1 +1,1 @@
-"""Predictive ML and Anomaly Detection engines for NexusIQ."""
+"""Predictive ML and Anomaly Detection engines for SentraOps."""
