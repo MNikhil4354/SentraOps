@@ -35,6 +35,10 @@ jobs:
             shift 2
             docker build --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
               -f "$dockerfile" -t "$image:$service-$GITHUB_SHA" "$@" .
+            if [ "$service" = gateway ]; then
+              docker tag "$image:$service-$GITHUB_SHA" sentraops-gateway:ci
+              bash infra/cloud-run/test_gateway.sh
+            fi
             docker push "$image:$service-$GITHUB_SHA"
           }
           build gateway infra/cloud-run/Dockerfile.gateway

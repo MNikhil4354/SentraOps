@@ -3,6 +3,7 @@ import {
   Cpu,
   Database,
   LayoutDashboard,
+  Lock,
   PanelLeftClose,
   PanelLeftOpen,
   RefreshCw,
@@ -22,6 +23,7 @@ interface SidebarProps {
   mobileOpen: boolean;
   onCloseMobile: () => void;
   pendingApprovals: number;
+  publicPreview?: boolean;
   health: HealthResponse | null;
   onRefreshHealth: () => void;
 }
@@ -56,12 +58,14 @@ export function Sidebar({
   mobileOpen,
   onCloseMobile,
   pendingApprovals,
+  publicPreview = false,
   health,
   onRefreshHealth,
 }: SidebarProps) {
   const isHealthy = health?.status === "ok" && health?.database?.connected;
-  const datasetTooltip = health?.olist_as_of_date
-    ? `Dataset As-Of: ${health.olist_as_of_date}`
+  const datasetDate = health?.olist_as_of_date ?? (publicPreview ? "2018-08-31" : undefined);
+  const datasetTooltip = datasetDate
+    ? `Dataset As-Of: ${datasetDate}`
     : "Dataset As-Of: Unavailable";
   const dbTooltip = isHealthy
     ? "Postgres + pgvector: Connected"
@@ -171,7 +175,8 @@ export function Sidebar({
             const Icon = item.icon;
             const isActive = activeTab === item.id;
             const showPendingBadge = item.id === "approvals" && pendingApprovals > 0;
-            const tooltipText =
+            const locked = publicPreview && item.id !== "overview";
+            const tooltipText = locked ? `${item.label} — reviewer sign-in required` :
               item.id === "approvals" && pendingApprovals > 0
                 ? `${item.label} (${pendingApprovals} pending)`
                 : item.label;
@@ -181,7 +186,7 @@ export function Sidebar({
                 <button
                   type="button"
                   onClick={() => handleSelect(item.id)}
-                  aria-label={collapsed ? tooltipText : undefined}
+                  aria-label={collapsed || locked ? tooltipText : undefined}
                   aria-current={isActive ? "page" : undefined}
                   className={`relative flex w-full items-center rounded-lg border px-2.5 py-2 text-[13px] font-medium ${
                     collapsed ? "justify-between md:justify-center" : "justify-between"
@@ -204,6 +209,7 @@ export function Sidebar({
                     </span>
                   </span>
 
+                  {locked && <Lock aria-hidden="true" className={`h-3.5 w-3.5 shrink-0 text-[#71717a] md:group-hover:text-[#38bdf8] ${collapsed ? "md:hidden" : ""}`} />}
                   {showPendingBadge && (
                     <span
                       className={`ml-2 inline-flex min-w-[20px] items-center justify-center rounded-full border border-[#f59e0b]/35 bg-[#f59e0b]/15 px-1.5 py-0.5 text-[11px] font-medium tabular-nums text-[#f59e0b] ${
@@ -254,14 +260,14 @@ export function Sidebar({
                   collapsed ? "md:hidden" : "inline"
                 }`}
               >
-                {health?.olist_as_of_date ?? "—"}
+                {datasetDate ?? "—"}
               </span>
             </div>
             {collapsed && <CollapsedTooltip label={datasetTooltip} />}
           </div>
 
-          {/* Database Connection Status */}
-          <div className="group relative">
+          {/* Only authenticated reviewers see database readiness. */}
+          {!publicPreview && <div className="group relative">
             <button
               type="button"
               onClick={onRefreshHealth}
@@ -293,7 +299,7 @@ export function Sidebar({
               </span>
             </button>
             {collapsed && <CollapsedTooltip label={dbTooltip} />}
-          </div>
+          </div>}
         </div>
       </aside>
     </>

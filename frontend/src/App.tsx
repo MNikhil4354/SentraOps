@@ -58,6 +58,16 @@ import type {
 } from "./types/nexusiq";
 
 const PUBLIC_DEMO = import.meta.env.VITE_PUBLIC_DEMO === "true";
+const REVIEWER_PATH = "/reviewer";
+const PUBLIC_OVERVIEW = PUBLIC_DEMO && window.location.pathname !== REVIEWER_PATH;
+
+function initialTab(): ActiveTab {
+  if (!PUBLIC_DEMO || PUBLIC_OVERVIEW) return "overview";
+  const requested = new URLSearchParams(window.location.search).get("tab");
+  return requested === "investigations" || requested === "predictive" || requested === "approvals"
+    ? requested
+    : "overview";
+}
 
 const STARTER_PROMPTS = [
   "Why did Olist revenue decrease this month?",
@@ -92,7 +102,7 @@ const TAB_HEADER_COPY: Record<
 };
 
 export default function App() {
-  const [tab, setTab] = useState<ActiveTab>("overview");
+  const [tab, setTab] = useState<ActiveTab>(initialTab);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
@@ -120,6 +130,10 @@ export default function App() {
     setInitialLoading(true);
     setError(null);
     try {
+      if (PUBLIC_OVERVIEW) {
+        setMetrics(await fetchMetricsOverview());
+        return;
+      }
       const h = await fetchHealth();
       setHealth(h);
       const [m, hist, apr, aud] = await Promise.all([
@@ -139,7 +153,7 @@ export default function App() {
     } catch (err) {
       setError(
         err instanceof Error
-          ? `${err.message} — Check the API connection and database readiness.`
+          ? PUBLIC_OVERVIEW ? "Overview temporarily unavailable. Please retry." : `${err.message} — Check the API connection and database readiness.`
           : "Cannot reach SentraOps backend."
       );
     } finally {
@@ -149,6 +163,7 @@ export default function App() {
 
   useEffect(() => {
     void loadInitialData();
+    if (initialTab() === "predictive") void loadPredictions();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -166,6 +181,10 @@ export default function App() {
   }
 
   async function handleTabChange(next: ActiveTab) {
+    if (PUBLIC_OVERVIEW && next !== "overview") {
+      window.location.assign(`${REVIEWER_PATH}?tab=${encodeURIComponent(next)}`);
+      return;
+    }
     setTab(next);
     if (next === "predictive" && !mlData) {
       await loadPredictions();
@@ -293,6 +312,7 @@ export default function App() {
         mobileOpen={mobileMenuOpen}
         onCloseMobile={() => setMobileMenuOpen(false)}
         pendingApprovals={pendingCount}
+        publicPreview={PUBLIC_OVERVIEW}
         health={health}
         onRefreshHealth={() => void loadInitialData()}
       />
@@ -321,16 +341,25 @@ export default function App() {
 
           <div className="flex flex-wrap items-center gap-2">
             <span className="rounded-md border border-[#27272a] bg-[#141416] px-2.5 py-1 text-[11px] font-medium text-[#a1a1aa]">
-              {PUBLIC_DEMO ? "Reviewer demo · Operations read-only" : "Research demo · Not a live enterprise system"}
+              {PUBLIC_OVERVIEW ? "Public overview · Read-only" : PUBLIC_DEMO ? "Reviewer demo · Operations read-only" : "Research demo · Not a live enterprise system"}
             </span>
+            {PUBLIC_DEMO && (
+              <a
+                href={PUBLIC_OVERVIEW ? REVIEWER_PATH : "/"}
+                className="rounded-md border border-[#0ea5e9]/40 bg-[#0ea5e9]/10 px-3 py-1.5 text-xs font-semibold text-[#38bdf8] hover:bg-[#0ea5e9]/20"
+              >
+                {PUBLIC_OVERVIEW ? "Reviewer sign in" : "Public overview"}
+              </a>
+            )}
           </div>
         </header>
 
         <main className="mx-auto w-full max-w-[1440px] flex-1 space-y-5 px-4 py-5 sm:px-6 sm:py-6">
           {PUBLIC_DEMO && (
             <p className="rounded-lg border border-[#27272a] bg-[#141416] p-3 text-xs text-[#d4d4d8]">
-              Shared historical Olist demo. Choose a preset question; completed results are reused.
-              Do not enter personal or confidential information. Operational writes are disabled.
+              {PUBLIC_OVERVIEW
+                ? "Explore aggregate historical Olist metrics. Reviewer sign-in is required for investigations, predictive risk and approval history."
+                : "Shared historical Olist demo. Choose a preset question; completed results are reused. Do not enter personal or confidential information. Operational writes are disabled."}
             </p>
           )}
           {/* Dataset Context Line */}
@@ -403,6 +432,7 @@ export default function App() {
                 <OverviewView
                   metrics={metrics}
                   health={health}
+                  publicPreview={PUBLIC_OVERVIEW}
                   loading={initialLoading}
                   onRetry={() => void loadInitialData()}
                 />

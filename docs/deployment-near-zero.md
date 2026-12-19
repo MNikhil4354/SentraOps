@@ -1,7 +1,7 @@
 # SentraOps — controlled portfolio demo on Cloud Run + Supabase
 
-This is a deployment candidate, not a claim that it is already hosted. The public
-HTTPS entrypoint uses reviewer credentials. The original local Docker Compose
+This is a deployment candidate, not a claim that it is already hosted. The public HTTPS entrypoint displays only fixed aggregate historical Olist metrics;
+`/reviewer` and all investigation, predictive-risk, approval and audit routes require reviewer credentials. The original local Docker Compose
 and full-product experience are unchanged. The reviewer demo includes real
 analytics, predictive risk, and three preset LangGraph investigations. Completed
 reports are reused; all operational writes and direct MCP/SQL access are blocked.
@@ -171,11 +171,15 @@ is reserved for the gateway's reviewer Basic auth. E.g.,
 ```bash
 curl -f -H "X-Serverless-Authorization: Bearer $(gcloud auth print-identity-token)" "$URL/healthz"
 curl -i -H "X-Serverless-Authorization: Bearer $(gcloud auth print-identity-token)" "$URL/"
+curl -i -H "X-Serverless-Authorization: Bearer $(gcloud auth print-identity-token)" "$URL/reviewer"
 curl -f -u reviewer -H "X-Serverless-Authorization: Bearer $(gcloud auth print-identity-token)" "$URL/api/health"
 ```
 
-Expected: healthy gateway, 401 without reviewer credentials, then database
-connected and pgvector enabled using the reviewer password. Verify all
+Expected: healthy gateway and HTTP 200 for `/` and `/api/metrics/overview` without
+reviewer credentials, HTTP 401 for `/reviewer` or any protected API without credentials,
+then database connected and pgvector enabled using the reviewer password.
+Public overview queries ignore refresh arguments and have a shared rate ceiling; public
+traffic can still wake the app and consume cloud/database quota. Verify all
 analytics, prediction, starter investigations, knowledge citations and trace;
 verify a repeated completed question reuses a saved result. Test custom
 question rejection, forbidden approval proposal/decision, forbidden generic
@@ -191,9 +195,9 @@ gcloud run services add-iam-policy-binding sentraops-demo --region "$REGION" \
   --member=allUsers --role=roles/run.invoker
 ```
 
-The outer URL becomes reachable without a Google account, **but** the
-gateway still requires the reviewer password. Confirm 401 unauthenticated and
-200 authenticated in a fresh browser; share credentials privately, rotate them
+The outer URL becomes reachable without a Google account. Its overview is public;
+`/reviewer` and protected API routes still require the reviewer password. Confirm public
+overview 200, protected routes 401 without credentials, and reviewer 200 after login in a fresh browser; share credentials privately, rotate them
 after recruiting or abuse. Do not publish the credentials in your repo or
 portfolio. Do not put confidential input in the demo.
 
