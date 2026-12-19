@@ -1,8 +1,7 @@
 # SentraOps — controlled portfolio demo on Cloud Run + Supabase
 
-This is a deployment candidate, not a claim that it is already hosted. The public HTTPS entrypoint displays only fixed aggregate historical Olist metrics;
-`/reviewer` and all investigation, predictive-risk, approval and audit routes require reviewer credentials. The original local Docker Compose
-and full-product experience are unchanged. The reviewer demo includes real
+This is a deployment candidate, not a claim that it is already hosted. The public HTTPS entrypoint provides the full historical Olist demo without a login, including aggregate metrics, three preset investigations, predictive risk and read-only approvals/audit history. The gateway still blocks direct MCP/SQL, operational writes and refresh bypasses. Publish only a dedicated demo database containing no confidential records. The original local Docker Compose
+and full-product experience are unchanged. The public demo includes real
 analytics, predictive risk, and three preset LangGraph investigations. Completed
 reports are reused; all operational writes and direct MCP/SQL access are blocked.
 No private prompts should be stored in a shared demo. Read-only approval and audit
@@ -15,7 +14,7 @@ database in a nearby region. Cloud Run has a free allowance, not a guaranteed
 zero bill; Cloud Build, Artifact Registry, networking, Secret Manager, and Gemini
 may incur usage charges. Check the account's free quota and set budget alerts
 before any provisioning. A budget alert is not a spending cap. Enforce model
-quotas, rotate the reviewer password, keep min instances 0 and max instances 1,
+quotas, keep min instances 0 and max instances 1,
 and stop the service if costs or traffic are unexpected. Don't upgrade Supabase just
 because its free quota is reached.
 
@@ -110,7 +109,7 @@ Never paste them into GitHub, build arguments, frontend VITE variables or chat.
 | sentraops-gemini | Dedicated quota-limited Gemini key |
 | sentraops-api-token | Random 64-character hex token |
 | sentraops-approver-token | Different random token, not shared with reviewers |
-| sentraops-demo-auth | htpasswd file containing a bcrypt-hashed reviewer password |
+| sentraops-demo-auth | Legacy htpasswd secret retained for deployment compatibility; no longer required by the gateway |
 
 The two tokens can be generated and stored without printing them:
 
@@ -119,7 +118,7 @@ openssl rand -hex 32 | tr -d '\n' | gcloud secrets create sentraops-api-token --
 openssl rand -hex 32 | tr -d '\n' | gcloud secrets create sentraops-approver-token --data-file=-
 ```
 
-For htpasswd, use a supported bcrypt htpasswd generator (Apache htpasswd -nB
+For the legacy compatibility secret, use a supported bcrypt htpasswd generator (Apache htpasswd -nB
 reviewer prompts for the password). Pipe its output to Secret Manager without
 committing the output. Keep the reviewer password in your own password manager.
 Store only the hash file in Secret Manager. Grant the runtime service account
@@ -166,28 +165,26 @@ echo "$URL"
 Keep IAM authentication on until you verify the service. The deployer needs
 Cloud Run invoker access to make a private smoke request. With IAM enabled,
 use X-Serverless-Authorization for Cloud Run identity token; Authorization
-is reserved for the gateway's reviewer Basic auth. E.g.,
+must not contain application credentials. E.g.,
 
 ```bash
 curl -f -H "X-Serverless-Authorization: Bearer $(gcloud auth print-identity-token)" "$URL/healthz"
 curl -i -H "X-Serverless-Authorization: Bearer $(gcloud auth print-identity-token)" "$URL/"
 curl -i -H "X-Serverless-Authorization: Bearer $(gcloud auth print-identity-token)" "$URL/reviewer"
-curl -f -u reviewer -H "X-Serverless-Authorization: Bearer $(gcloud auth print-identity-token)" "$URL/api/health"
+curl -f -H "X-Serverless-Authorization: Bearer $(gcloud auth print-identity-token)" "$URL/api/health"
 ```
 
-Expected: healthy gateway and HTTP 200 for `/` and `/api/metrics/overview` without
-reviewer credentials, HTTP 401 for `/reviewer` or any protected API without credentials,
-then database connected and pgvector enabled using the reviewer password.
+Expected: HTTP 200 for `/`, `/api/metrics/overview`, investigation history, predictions and read-only approval/audit APIs without gateway credentials; `/reviewer` also serves the public app. Database and pgvector must be connected.
 Public overview queries ignore refresh arguments and have a shared rate ceiling; public
 traffic can still wake the app and consume cloud/database quota. Verify all
 analytics, prediction, starter investigations, knowledge citations and trace;
 verify a repeated completed question reuses a saved result. Test custom
 question rejection, forbidden approval proposal/decision, forbidden generic
-MCP endpoint and omitted/forged auth. Check CI, Cloud Run logs, latency, model
+MCP endpoint and forged privilege headers. Check CI, Cloud Run logs, latency, model
 usage and Supabase storage. Cold-start RAG model downloads and prediction training
 may need tuning before launch. Do not make the service public on failed checks.
 
-After private validation and explicit approval to publish this reviewer-gated
+After private validation and explicit approval to publish this public
 demo, allow public invocation:
 
 ```bash
@@ -195,11 +192,7 @@ gcloud run services add-iam-policy-binding sentraops-demo --region "$REGION" \
   --member=allUsers --role=roles/run.invoker
 ```
 
-The outer URL becomes reachable without a Google account. Its overview is public;
-`/reviewer` and protected API routes still require the reviewer password. Confirm public
-overview 200, protected routes 401 without credentials, and reviewer 200 after login in a fresh browser; share credentials privately, rotate them
-after recruiting or abuse. Do not publish the credentials in your repo or
-portfolio. Do not put confidential input in the demo.
+The outer URL becomes reachable without a Google account or reviewer password. Confirm all four pages work in a fresh browser without login, verify only preset questions are accepted and operational writes remain forbidden. Public traffic can consume cloud/model quota; monitor costs and disable public access if abused. Do not publish internal credentials or confidential input in the demo.
 
 To remove public access immediately:
 

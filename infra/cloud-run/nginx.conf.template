@@ -1,12 +1,16 @@
-# Only publicly reachable demo container. Public aggregate overview; reviewer-only tools.
+# Only publicly reachable demo container. Public portfolio demo; internal APIs and operational writes remain blocked.
 limit_req_zone $server_name zone=demo_general:1m rate=10r/s;
 # Shared rate ceiling for public database-backed requests, including scripted traffic.
 limit_req_zone $server_name zone=demo_overview:1m rate=12r/m;
+limit_req_zone $server_name zone=demo_reads:1m rate=60r/m;
+limit_req_zone $server_name zone=demo_predict:1m rate=6r/m;
+limit_conn_zone $server_name zone=demo_predict_conn:1m;
 map $request_method $investigation_limit_key {
     default "";
     POST $server_name;
 }
 limit_req_zone $investigation_limit_key zone=demo_post:1m rate=1r/m;
+limit_conn_zone $investigation_limit_key zone=demo_post_conn:1m;
 map "$request_method:$http_sec_fetch_site" $cross_origin_write {
     default 0;
     "POST:same-origin" 0;
@@ -19,10 +23,9 @@ server {
     root /usr/share/nginx/html;
     index index.html;
 
-    auth_basic "SentraOps reviewer demo";
-    auth_basic_user_file /secrets/demo-auth/htpasswd;
     limit_req zone=demo_general burst=30 nodelay;
     limit_req_status 429;
+    limit_conn_status 429;
     client_max_body_size 8k;
     server_tokens off;
 
@@ -43,35 +46,48 @@ server {
     proxy_read_timeout 295s;
 
     location = /healthz {
-        auth_basic off;
         access_log off;
         return 200 "ok\n";
     }
 
-    # Only fixed, aggregate historical metrics are public. Ignore caller-supplied refresh
-    # and other query parameters so visitors cannot bypass the backend cache.
+    # Public aggregate historical metrics. Strip refresh and other caller-supplied
+    # query parameters so visitors cannot bypass the backend cache.
     location = /api/metrics/overview {
-        auth_basic off;
         if ($request_method != GET) { return 405; }
         limit_req zone=demo_general burst=30 nodelay;
         limit_req zone=demo_overview burst=6 nodelay;
+        limit_req zone=demo_reads burst=20 nodelay;
         rewrite ^ /metrics/overview? break;
         proxy_pass http://127.0.0.1:8000;
     }
 
-    # Exact reviewer route allowlist; no direct SQL, MCP tools, docs, or operational writes.
+    # Exact public demo route allowlist; no direct SQL, MCP tools, docs, or operational writes.
     location = /api/investigations {
         if ($request_method !~ ^(GET|POST)$) { return 405; }
         if ($cross_origin_write) { return 403; }
         limit_req zone=demo_general burst=30 nodelay;
         limit_req zone=demo_post;
-        rewrite ^/api(/.*)$ $1 break;
+        limit_req zone=demo_reads burst=20 nodelay;
+        limit_conn demo_post_conn 1;
+        rewrite ^/api(/.*)$ $1? break;
         proxy_pass http://127.0.0.1:8000;
     }
 
-    location ~ ^/api/(health|predictions/delivery-risk|ops/approvals|ops/audit-logs|investigations/inv_[a-zA-Z0-9_-]+)$ {
+    location = /api/predictions/delivery-risk {
         if ($request_method != GET) { return 405; }
-        rewrite ^/api(/.*)$ $1 break;
+        limit_req zone=demo_general burst=30 nodelay;
+        limit_req zone=demo_reads burst=20 nodelay;
+        limit_req zone=demo_predict burst=2 nodelay;
+        limit_conn demo_predict_conn 1;
+        rewrite ^ /predictions/delivery-risk? break;
+        proxy_pass http://127.0.0.1:8000;
+    }
+
+    location ~ ^/api/(health|ops/approvals|ops/audit-logs|investigations/inv_[a-zA-Z0-9_-]+)$ {
+        if ($request_method != GET) { return 405; }
+        limit_req zone=demo_general burst=30 nodelay;
+        limit_req zone=demo_reads burst=20 nodelay;
+        rewrite ^/api(/.*)$ $1? break;
         proxy_pass http://127.0.0.1:8000;
     }
 
@@ -79,17 +95,14 @@ server {
     location = /api { return 403; }
     # The public page and assets contain no credentials or protected data.
     location = / {
-        auth_basic off;
         if ($request_method !~ ^(GET|HEAD)$) { return 405; }
         try_files /index.html =404;
     }
     location ^~ /assets/ {
-        auth_basic off;
         if ($request_method !~ ^(GET|HEAD)$) { return 405; }
         try_files $uri =404;
     }
-    # A top-level browser navigation triggers the Basic auth prompt. Serving the
-    # SPA here preserves /reviewer in the address bar and avoids an auth bypass.
+    # Existing reviewer links remain usable without credentials.
     location = /reviewer {
         if ($request_method !~ ^(GET|HEAD)$) { return 405; }
         try_files /index.html =404;

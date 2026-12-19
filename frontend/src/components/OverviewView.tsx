@@ -16,7 +16,6 @@ interface OverviewViewProps {
   metrics: MetricsOverview | null;
   health: HealthResponse | null;
   loading: boolean;
-  publicPreview?: boolean;
   onRetry: () => void;
 }
 
@@ -31,7 +30,6 @@ export function OverviewView({
   metrics,
   health,
   loading,
-  publicPreview = false,
   onRetry,
 }: OverviewViewProps) {
   if (loading && !metrics) {
@@ -48,9 +46,7 @@ export function OverviewView({
           Overview metrics are currently unavailable
         </h2>
         <p className="mx-auto mt-1.5 max-w-md text-xs leading-relaxed text-[#a1a1aa]">
-          {publicPreview
-            ? "The demo may be waking up or temporarily unavailable. Please retry shortly."
-            : health?.database?.connected
+          {health?.database?.connected
             ? "The backend has not returned monthly metrics yet. Retry to reload the Olist overview."
             : "PostgreSQL + pgvector is unreachable. Start the database and retry to load real Olist KPIs and SLA charts."}
         </p>

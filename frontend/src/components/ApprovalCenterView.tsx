@@ -136,7 +136,7 @@ export function ApprovalCenterView({
         </div>
 
         {PUBLIC_DEMO ? (
-          <p className="text-xs text-[#a1a1aa]">Read-only reviewer demo. Approval execution is disabled.</p>
+          <p className="text-xs text-[#a1a1aa]">Read-only public demo. Approval execution is disabled.</p>
         ) : (
         <div className="flex flex-wrap items-center gap-3 text-xs">
           <div className="flex items-center gap-2 rounded-lg border border-[#27272a] bg-[#09090b] px-3 py-1.5">
