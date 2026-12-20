@@ -85,7 +85,9 @@ def build_investigation_graph(
 
     async def city_count_node(state: InvestigationState) -> dict[str, Any]:
         sql = validate_and_bound_sql(fewest_city_deliveries_sql(state["as_of_date"]), max_rows=25)
-        result = await mcp_manager.call_tool("run_readonly_sql", {"sql": sql, "max_rows": 25})
+        result = await mcp_manager.call_tool(
+            "run_readonly_sql", {"sql": sql, "max_rows": 25, "timeout_ms": 20000}
+        )
         rows = result.get("rows", [])
         if rows:
             count = int(rows[0]["deliveries"])

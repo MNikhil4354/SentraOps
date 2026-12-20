@@ -273,11 +273,11 @@ def get_category_revenue_drivers(
 
 
 @mcp.tool()
-def run_readonly_sql(sql: str, max_rows: int = 100) -> dict[str, Any]:
+def run_readonly_sql(sql: str, max_rows: int = 100, timeout_ms: int = 5000) -> dict[str, Any]:
     """Execute a read-only PostgreSQL SELECT/WITH query validated by sqlglot AST guard."""
     settings = get_settings()
     bounded_rows = max(1, min(int(max_rows), 200))
-    result = execute_readonly_sql(settings, sql, max_rows=bounded_rows)
+    result = execute_readonly_sql(settings, sql, max_rows=bounded_rows, timeout_ms=timeout_ms)
     return cast(dict[str, Any], _json_safe(result))
 
 
@@ -327,3 +327,4 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+
