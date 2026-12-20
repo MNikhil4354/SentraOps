@@ -5,6 +5,8 @@ from __future__ import annotations
 import asyncio
 import json
 import operator
+import re
+from datetime import date
 from typing import Annotated, Any, TypedDict, cast
 
 import anyio
@@ -40,6 +42,39 @@ class InvestigationState(TypedDict):
     trace_steps: Annotated[list[str], operator.add]
 
 
+def is_fewest_deliveries_by_city(question: str) -> bool:
+    """Match only an unqualified city-count question; never ignore added filters."""
+    normalized = re.sub(r"[?!.]+$", "", " ".join(question.lower().split()))
+    return bool(re.fullmatch(
+        r"(?:which|what) cit(?:y|ies) (?:has|have|had) "
+        r"(?:the )?(?:least|fewest|lowest number of) (?:deliveries|delivered orders)",
+        normalized,
+    ))
+
+
+def fewest_city_deliveries_sql(as_of: str) -> str:
+    """Count delivered orders per destination city and state, preserving ties."""
+    cutoff = date.fromisoformat(as_of).isoformat()
+    return f"""
+        WITH city_counts AS (
+          SELECT LOWER(TRIM(c.customer_city)) AS city, c.customer_state AS state,
+                 COUNT(DISTINCT o.order_id) AS deliveries
+          FROM orders o JOIN customers c ON c.customer_id = o.customer_id
+          WHERE o.order_status = 'delivered'
+            AND o.order_delivered_customer_date IS NOT NULL
+            AND o.order_delivered_customer_date < DATE '{cutoff}' + INTERVAL '1 day'
+            AND c.customer_city IS NOT NULL AND TRIM(c.customer_city) <> ''
+            AND c.customer_state IS NOT NULL AND TRIM(c.customer_state) <> ''
+          GROUP BY LOWER(TRIM(c.customer_city)), c.customer_state
+        ), fewest AS (
+          SELECT city, state, deliveries FROM city_counts
+          WHERE deliveries = (SELECT MIN(deliveries) FROM city_counts)
+        )
+        SELECT city, state, deliveries, COUNT(*) OVER () AS tied_cities
+        FROM fewest ORDER BY state, city LIMIT 25
+    """
+
+
 def build_investigation_graph(
     settings: Settings,
     llm_gateway: LLMGateway,
@@ -47,6 +82,32 @@ def build_investigation_graph(
     checkpointer: BaseCheckpointSaver[Any] | None = None,
 ) -> Any:
     """Compile the deterministic-first LangGraph Investigation StateGraph."""
+
+    async def city_count_node(state: InvestigationState) -> dict[str, Any]:
+        sql = validate_and_bound_sql(fewest_city_deliveries_sql(state["as_of_date"]), max_rows=25)
+        result = await mcp_manager.call_tool("run_readonly_sql", {"sql": sql, "max_rows": 25})
+        rows = result.get("rows", [])
+        if rows:
+            count = int(rows[0]["deliveries"])
+            tied = int(rows[0]["tied_cities"])
+            cities = ", ".join(f"{r['city']} ({r['state']})" for r in rows)
+            shown = f" Showing {len(rows)} of {tied} tied cities:" if tied > len(rows) else ":"
+            summary = (f"Across recorded deliveries through {state['as_of_date']}, "
+                       f"the fewest delivered orders per destination city is {count}. "
+                       f"{tied} cities are tied at this count.{shown} {cities}.")
+        else:
+            summary = (f"No delivered orders with a known destination city and state were "
+                       f"found through {state['as_of_date']}; the fewest city cannot be determined.")
+        return {
+            "plan": {"question_type": "general", "baseline_month": "", "target_month": ""},
+            "analytics_summary": {},
+            "report": {"executive_summary": summary, "root_causes": [], "hypotheses": [],
+                       "estimated_business_impact": "", "missing_data_and_uncertainties": [
+                           "Counts include recorded delivered orders only, grouped by destination city and state; cities with zero recorded deliveries are not represented."
+                       ], "recommendations": [], "citations": ["orders and customers: delivered orders by destination city and state"],
+                       "needs_follow_up_sql": False, "follow_up_sql_query": None},
+            "trace_steps": ["city_count_node: counted delivered orders by destination city and state; included ties"],
+        }
 
     async def plan_node(state: InvestigationState) -> dict[str, Any]:
         model = llm_gateway.get_model(tier="fast")
@@ -209,10 +270,17 @@ def build_investigation_graph(
                 "You are SentraOps's Root-Cause & Evidence Validator. Synthesize an executive, "
                 "strictly evidence-backed investigation report.\n"
                 "Rules:\n"
+                "Answer the exact user question first. Match its requested metric, geographic "
+                "level, filters, time period, and ranking. State explicitly when evidence is "
+                "insufficient; never substitute state-level delay rates for city delivery counts "
+                "or unrelated revenue changes. Use follow-up SQL for missing quantitative data. "
+                "Available schema: orders(order_id, customer_id, order_status, "
+                "order_delivered_customer_date, order_purchase_timestamp), "
+                "customers(customer_id, customer_city, customer_state).\n"
                 "1. Never invent numbers; cite exact BRL values, percentages, p-values, and "
                 "chunk_ids/doc_ids from the provided JSON evidence.\n"
-                "2. Evaluate at least 2 competing hypotheses (e.g., volume decline vs. AOV mix "
-                "shift vs. regional delivery delays) and mark unsupported ones as 'refuted'.\n"
+                "2. Evaluate competing hypotheses only when relevant to the question; "
+                "otherwise return an empty hypotheses list.\n"
                 "3. Explicitly list missing data (e.g., Olist has no COGS/margin or warehouse "
                 "inventory stockout ledger). If the user question is out-of-scope for Olist "
                 "e-commerce operations, state that clearly and mark hypotheses 'inconclusive'.\n"
@@ -283,12 +351,14 @@ def build_investigation_graph(
 
     builder: StateGraph[InvestigationState] = StateGraph(InvestigationState)
     builder.add_node("plan", plan_node)
+    builder.add_node("city_count", city_count_node)
     builder.add_node("gather_evidence", gather_evidence_node)
     builder.add_node("statistical_analysis", statistical_analysis_node)
     builder.add_node("synthesize", synthesize_node)
     builder.add_node("follow_up_sql", follow_up_sql_node)
 
-    builder.add_edge(START, "plan")
+    builder.add_conditional_edges(START, lambda state: "city_count" if is_fewest_deliveries_by_city(state["question"]) else "plan", {"city_count": "city_count", "plan": "plan"})
+    builder.add_edge("city_count", END)
     builder.add_edge("plan", "gather_evidence")
     builder.add_edge("gather_evidence", "statistical_analysis")
     builder.add_edge("statistical_analysis", "synthesize")
@@ -300,3 +370,4 @@ def build_investigation_graph(
     builder.add_edge("follow_up_sql", "synthesize")
 
     return builder.compile(checkpointer=checkpointer)
+

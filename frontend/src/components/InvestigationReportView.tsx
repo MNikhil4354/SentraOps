@@ -139,6 +139,21 @@ export function InvestigationReportView({
   const ttest = stats.welch_order_value_ttest;
   const workflowNodes = buildWorkflowNodes(traceSteps, Boolean(report.executive_summary));
 
+  if (traceSteps.some((step) => step.startsWith("city_count_node:"))) {
+    return (
+      <div className="space-y-5">
+        <div className="rounded-xl border border-[#27272a] bg-[#141416] p-5">
+          <h2 className="text-base font-semibold text-[#f4f4f5]">{investigation.question}</h2>
+          <p className="mt-3 text-sm leading-relaxed text-[#d4d4d8]">{report.executive_summary}</p>
+          <p className="mt-4 text-xs text-[#a1a1aa]">Source: recorded delivered orders grouped by destination city and state.</p>
+          {report.missing_data_and_uncertainties.map((note, index) => (
+            <p key={index} className="mt-2 text-xs text-[#a1a1aa]">{note}</p>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div
       className={`space-y-5 transition-opacity duration-200 ${
@@ -174,17 +189,17 @@ export function InvestigationReportView({
           {report.executive_summary}
         </p>
 
-        <div className="mt-4 flex items-start gap-2.5 rounded-lg border border-[#f43f5e]/30 bg-[#f43f5e]/10 px-3.5 py-2.5 text-xs text-[#f4f4f5]">
+        {report.estimated_business_impact && <div className="mt-4 flex items-start gap-2.5 rounded-lg border border-[#f43f5e]/30 bg-[#f43f5e]/10 px-3.5 py-2.5 text-xs text-[#f4f4f5]">
           <TrendingDown className="mt-0.5 h-4 w-4 shrink-0 text-[#f43f5e]" />
           <div>
             <span className="font-semibold text-[#f43f5e]">Estimated Impact: </span>
             <span className="text-[#f4f4f5]">{report.estimated_business_impact}</span>
           </div>
-        </div>
+        </div>}
       </div>
 
       {/* Deterministic Statistical Proof Cards */}
-      {rev?.available && (
+      {plan.question_type === "revenue_variance" && rev?.available && (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <div className="nexus-card-hover rounded-xl border border-[#27272a] bg-[#141416] p-4">
             <p className="text-xs font-medium text-[#a1a1aa]">Net GMV Change</p>
@@ -479,3 +494,4 @@ export function InvestigationReportView({
     </div>
   );
 }
+
