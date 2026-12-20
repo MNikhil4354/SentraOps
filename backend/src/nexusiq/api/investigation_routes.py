@@ -87,12 +87,10 @@ async def run_investigation(
         limit=settings.rate_limit_investigations_per_min,
     )
 
-    if settings.demo_readonly and (
-        payload.question.strip() not in DEMO_QUESTIONS or payload.tenant_id != "olist_default"
-    ):
+    if settings.demo_readonly and payload.tenant_id != "olist_default":
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="Choose one of the three provided reviewer demo questions.",
+            detail="The public demo only supports the default tenant.",
         )
 
     pool = getattr(request.app.state, "db_pool", None)
@@ -116,7 +114,9 @@ async def run_investigation(
             detail="Question must contain at least 5 non-whitespace characters.",
         )
 
-    if settings.demo_readonly:
+    is_custom_demo = settings.demo_readonly and cleaned_question not in DEMO_QUESTIONS
+
+    if settings.demo_readonly and not is_custom_demo:
         # Fixed questions over a historical snapshot can reuse completed results.
         # This also bounds stored demo history; one Cloud Run instance with
         # concurrency 1 serializes initial requests.
@@ -155,18 +155,28 @@ async def run_investigation(
     }
 
     try:
-        async with AsyncPostgresSaver.from_conn_string(settings.database_dsn) as checkpointer:
-            await checkpointer.setup()
+        if is_custom_demo:
+            # Do not persist anonymous custom questions or graph checkpoints.
             graph = build_investigation_graph(
                 settings=settings,
                 llm_gateway=llm_gateway,
                 mcp_manager=mcp_manager,
-                checkpointer=checkpointer,
+                checkpointer=None,
             )
-            final_state = await graph.ainvoke(
-                initial_state,
-                config={"configurable": {"thread_id": thread_id}},
-            )
+            final_state = await graph.ainvoke(initial_state)
+        else:
+            async with AsyncPostgresSaver.from_conn_string(settings.database_dsn) as checkpointer:
+                await checkpointer.setup()
+                graph = build_investigation_graph(
+                    settings=settings,
+                    llm_gateway=llm_gateway,
+                    mcp_manager=mcp_manager,
+                    checkpointer=checkpointer,
+                )
+                final_state = await graph.ainvoke(
+                    initial_state,
+                    config={"configurable": {"thread_id": thread_id}},
+                )
     except LLMConfigurationError as exc:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
@@ -178,7 +188,8 @@ async def run_investigation(
             detail="Investigation LLM request timed out.",
         ) from exc
 
-    await _persist_investigation(pool, investigation_id, thread_id, final_state)
+    if not is_custom_demo:
+        await _persist_investigation(pool, investigation_id, thread_id, final_state)
 
     return {
         "investigation_id": investigation_id,

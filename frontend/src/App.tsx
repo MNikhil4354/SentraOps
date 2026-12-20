@@ -209,8 +209,14 @@ export default function App() {
     setError(null);
     setNotice(null);
     try {
-      const result = await runInvestigation(trimmed);
+      const saved = PUBLIC_DEMO ? history.find((item) => item.question.trim() === trimmed) : undefined;
+      const result = saved
+        ? await fetchInvestigationById(saved.investigation_id)
+        : await runInvestigation(trimmed);
       setActive(result);
+      if (PUBLIC_DEMO && !STARTER_PROMPTS.includes(trimmed)) {
+        setNotice("Custom questions are not saved to shared history. Results are lost when you leave the page.");
+      }
       const hist = await fetchInvestigations();
       setHistory(hist.investigations);
     } catch (err) {
@@ -348,8 +354,8 @@ export default function App() {
         <main className="mx-auto w-full max-w-[1440px] flex-1 space-y-5 px-4 py-5 sm:px-6 sm:py-6">
           {PUBLIC_DEMO && (
             <p className="rounded-lg border border-[#27272a] bg-[#141416] p-3 text-xs text-[#d4d4d8]">
-              Public historical Olist demo. Choose a preset question; completed results are reused.
-              Do not enter personal or confidential information. Operational writes are disabled.
+              Public historical Olist demo. Choose a suggested question or type your own. Saved preset reports are reused.
+              Questions are sent to an AI service. Do not enter personal or confidential information. Custom questions are not saved to shared history. Operational writes are disabled.
             </p>
           )}
           {/* Dataset Context Line */}
@@ -583,7 +589,8 @@ export default function App() {
                           id="question-input"
                           type="text"
                           value={question}
-                          readOnly={PUBLIC_DEMO}
+                          minLength={5}
+                          maxLength={1000}
                           onChange={(e) => setQuestion(e.target.value)}
                           placeholder="Ask a business question about Olist revenue, SLA delays, or reviews..."
                           className="w-full rounded-lg border border-[#27272a] bg-[#09090b] py-2.5 pr-3 pl-9 text-sm text-[#f4f4f5] placeholder-[#71717a] focus:border-[#0ea5e9] focus:outline-none"
@@ -591,7 +598,7 @@ export default function App() {
                       </div>
                       <button
                         type="submit"
-                        disabled={loading || !question.trim()}
+                        disabled={loading || question.trim().length < 5}
                         className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg bg-[#0ea5e9] px-4 py-2.5 text-sm font-semibold text-[#09090b] hover:bg-[#38bdf8] disabled:cursor-not-allowed disabled:opacity-60"
                       >
                         {loading ? (
