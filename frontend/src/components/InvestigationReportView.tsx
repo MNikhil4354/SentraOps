@@ -123,7 +123,7 @@ function buildWorkflowNodes(
       icon: CheckCircle2,
       executed: completedExecuted,
       detail: completedExecuted
-        ? "Report finalized and persisted"
+        ? "Report finalized"
         : "Final completion not recorded in trace",
     },
   ];
@@ -162,6 +162,9 @@ export function InvestigationReportView({
     >
       {/* Executive Summary Banner */}
       <div className="rounded-xl border border-[#27272a] bg-[#141416] p-5">
+        <p className="mb-4 rounded-lg border border-[#f59e0b]/30 bg-[#f59e0b]/10 px-3 py-2 text-xs leading-relaxed text-[#f4f4f5]">
+          AI-generated analysis may be inaccurate. Associations do not prove causes; check the evidence before acting. Saved reports reflect the data and model used when they were created.
+        </p>
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
             {isStaleWhileRunning && (
@@ -387,9 +390,6 @@ export function InvestigationReportView({
                       className={`rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${STATUS_BADGE[hyp.status]}`}
                     >
                       {hyp.status.replace("_", " ")}
-                    </span>
-                    <span className="font-mono text-xs tabular-nums text-[#d4d4d8]">
-                      {Math.round(hyp.confidence * 100)}% conf
                     </span>
                   </div>
                 </div>

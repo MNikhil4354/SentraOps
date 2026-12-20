@@ -58,12 +58,13 @@ def _run_param_query(
     settings: Settings,
     sql: str,
     params: tuple[Any, ...],
+    timeout_ms: int = 5000,
 ) -> list[dict[str, Any]]:
     """Execute a parameterized read-only SQL query via nexusiq_readonly."""
     with psycopg.connect(settings.readonly_database_dsn, row_factory=dict_row) as conn:
         with conn.cursor() as cur:
             cur.execute("SET TRANSACTION READ ONLY")
-            cur.execute("SET LOCAL statement_timeout = 5000")
+            cur.execute(f"SET LOCAL statement_timeout = {max(100, min(int(timeout_ms), 30000))}")
             cur.execute(sql, params)
             rows = cur.fetchall()
     return cast(list[dict[str, Any]], _json_safe(rows))
@@ -152,6 +153,7 @@ def get_delivery_performance_by_state(min_orders: int = 200) -> dict[str, Any]:
             ROUND(
                 100.0 * AVG(
                     CASE
+                        WHEN o.order_estimated_delivery_date IS NULL THEN NULL
                         WHEN o.order_delivered_customer_date > o.order_estimated_delivery_date
                         THEN 1 ELSE 0
                     END
@@ -178,14 +180,18 @@ def get_delivery_performance_by_state(min_orders: int = 200) -> dict[str, Any]:
             ROUND(AVG(r.review_score), 2) AS avg_review_score
         FROM orders o
         JOIN customers c ON o.customer_id = c.customer_id
-        LEFT JOIN order_reviews r ON o.order_id = r.order_id
+        LEFT JOIN (
+            SELECT order_id, AVG(review_score) AS review_score
+            FROM order_reviews
+            GROUP BY order_id
+        ) r ON o.order_id = r.order_id
         WHERE o.order_status = 'delivered'
           AND o.order_delivered_customer_date IS NOT NULL
         GROUP BY c.customer_state
         HAVING COUNT(*) >= %s
         ORDER BY late_pct DESC
     """
-    rows = _run_param_query(settings, sql, (bounded_min,))
+    rows = _run_param_query(settings, sql, (bounded_min,), timeout_ms=20000)
     return {"min_orders": bounded_min, "states": rows}
 
 

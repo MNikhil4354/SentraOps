@@ -85,7 +85,7 @@ export function PredictiveRiskView({
           ) : (
             <RefreshCw className="h-3.5 w-3.5" />
           )}
-          {loading ? "Scoring..." : "Refresh Model"}
+          {loading ? "Loading..." : "Reload Results"}
         </button>
       </div>
 
@@ -124,9 +124,13 @@ export function PredictiveRiskView({
           <p className="mt-2 text-2xl font-semibold tracking-tight tabular-nums text-[#f59e0b]">
             {metrics.test_rows.toLocaleString()}
           </p>
-          <p className="mt-1 text-xs text-[#a1a1aa]">Zero target leakage</p>
+          <p className="mt-1 text-xs text-[#a1a1aa]">Historical holdout orders</p>
         </div>
       </div>
+
+      <p className="text-xs leading-relaxed text-[#a1a1aa]">
+        Scores come from a class-weighted model and are not calibrated probabilities. Model drivers show associations, not proven causes.
+      </p>
 
       {/* Feature Drivers + Daily Isolation Forest Anomalies */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
@@ -322,3 +326,4 @@ export function PredictiveRiskView({
     </div>
   );
 }
+

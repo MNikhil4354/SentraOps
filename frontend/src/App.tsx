@@ -233,6 +233,7 @@ export default function App() {
     try {
       const detail = await fetchInvestigationById(id);
       setActive(detail);
+      setQuestion(detail.question);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load investigation.");
     } finally {
@@ -654,7 +655,7 @@ export default function App() {
                               {runningQuestion ?? question}
                             </p>
                             <p className="mt-1 text-xs leading-relaxed text-[#a1a1aa]">
-                              Executing end-to-end investigation pipeline. The full 5-node LangGraph execution trace and report will appear as soon as the backend responds.
+                              Processing your question. The result will appear when the backend responds.
                             </p>
                           </div>
                         </div>
@@ -662,6 +663,11 @@ export default function App() {
                     </div>
                   )}
 
+                  {!loading && active && active.question.trim() !== question.trim() && (
+                    <div role="status" className="rounded-lg border border-[#f59e0b]/35 bg-[#f59e0b]/10 px-4 py-3 text-xs text-[#f4f4f5]">
+                      The report below answers a different question. Select Run Investigation to answer the question above.
+                    </div>
+                  )}
                   {loadingHistoryItem || (loading && !active) ? (
                     <InvestigationReportSkeleton />
                   ) : active ? (
@@ -714,3 +720,4 @@ export default function App() {
     </div>
   );
 }
+
