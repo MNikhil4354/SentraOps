@@ -57,6 +57,8 @@ import type {
   MetricsOverview,
 } from "./types/nexusiq";
 
+const PUBLIC_DEMO = import.meta.env.VITE_PUBLIC_DEMO === "true";
+
 const STARTER_PROMPTS = [
   "Why did Olist revenue decrease this month?",
   "Which states breach our delivery SLA policies and have the lowest review scores?",
@@ -120,6 +122,10 @@ export default function App() {
     try {
       const h = await fetchHealth();
       setHealth(h);
+      if (PUBLIC_DEMO) {
+        setMetrics(await fetchMetricsOverview());
+        return;
+      }
       const [m, hist, apr, aud] = await Promise.all([
         fetchMetricsOverview(),
         fetchInvestigations(),
@@ -165,6 +171,21 @@ export default function App() {
 
   async function handleTabChange(next: ActiveTab) {
     setTab(next);
+    setError(null);
+    if (PUBLIC_DEMO && next === "investigations") {
+      setLoadingHistoryItem(true);
+      try {
+        const hist = await fetchInvestigations();
+        setHistory(hist.investigations);
+        if (hist.investigations.length > 0 && !active) {
+          setActive(await fetchInvestigationById(hist.investigations[0].investigation_id));
+        }
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Could not load investigations.");
+      } finally {
+        setLoadingHistoryItem(false);
+      }
+    }
     if (next === "predictive" && !mlData) {
       await loadPredictions();
     }
@@ -188,8 +209,14 @@ export default function App() {
     setError(null);
     setNotice(null);
     try {
-      const result = await runInvestigation(trimmed);
+      const saved = PUBLIC_DEMO ? history.find((item) => item.question.trim() === trimmed) : undefined;
+      const result = saved
+        ? await fetchInvestigationById(saved.investigation_id)
+        : await runInvestigation(trimmed);
       setActive(result);
+      if (PUBLIC_DEMO && !STARTER_PROMPTS.includes(trimmed)) {
+        setNotice("Custom questions are not saved to shared history. Results are lost when you leave the page.");
+      }
       const hist = await fetchInvestigations();
       setHistory(hist.investigations);
     } catch (err) {
@@ -206,6 +233,7 @@ export default function App() {
     try {
       const detail = await fetchInvestigationById(id);
       setActive(detail);
+      setQuestion(detail.question);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load investigation.");
     } finally {
@@ -319,12 +347,18 @@ export default function App() {
 
           <div className="flex flex-wrap items-center gap-2">
             <span className="rounded-md border border-[#27272a] bg-[#141416] px-2.5 py-1 text-[11px] font-medium text-[#a1a1aa]">
-              Research demo · Not a live enterprise system
+              {PUBLIC_DEMO ? "Public demo · Operations read-only" : "Research demo · Not a live enterprise system"}
             </span>
           </div>
         </header>
 
         <main className="mx-auto w-full max-w-[1440px] flex-1 space-y-5 px-4 py-5 sm:px-6 sm:py-6">
+          {PUBLIC_DEMO && (
+            <p className="rounded-lg border border-[#27272a] bg-[#141416] p-3 text-xs text-[#d4d4d8]">
+              Public historical Olist demo. Choose a suggested question or type your own. Saved preset reports are reused.
+              Questions are sent to an AI service. Do not enter personal or confidential information. Custom questions are not saved to shared history. Operational writes are disabled.
+            </p>
+          )}
           {/* Dataset Context Line */}
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#27272a]/80 pb-3 text-xs text-[#a1a1aa]">
             <p>{headerCopy.subtitle}</p>
@@ -348,7 +382,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() =>
-                    void (tab === "predictive" ? loadPredictions() : loadInitialData())
+                    void (tab === "predictive" ? loadPredictions() : PUBLIC_DEMO && tab !== "overview" ? handleTabChange(tab) : loadInitialData())
                   }
                   className="inline-flex items-center gap-1 rounded-md border border-[#f43f5e]/40 bg-[#09090b] px-2.5 py-1 text-[11px] font-medium text-[#f4f4f5] hover:border-[#f43f5e]"
                 >
@@ -556,6 +590,8 @@ export default function App() {
                           id="question-input"
                           type="text"
                           value={question}
+                          minLength={5}
+                          maxLength={1000}
                           onChange={(e) => setQuestion(e.target.value)}
                           placeholder="Ask a business question about Olist revenue, SLA delays, or reviews..."
                           className="w-full rounded-lg border border-[#27272a] bg-[#09090b] py-2.5 pr-3 pl-9 text-sm text-[#f4f4f5] placeholder-[#71717a] focus:border-[#0ea5e9] focus:outline-none"
@@ -563,7 +599,7 @@ export default function App() {
                       </div>
                       <button
                         type="submit"
-                        disabled={loading || !question.trim()}
+                        disabled={loading || question.trim().length < 5}
                         className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg bg-[#0ea5e9] px-4 py-2.5 text-sm font-semibold text-[#09090b] hover:bg-[#38bdf8] disabled:cursor-not-allowed disabled:opacity-60"
                       >
                         {loading ? (
@@ -619,7 +655,7 @@ export default function App() {
                               {runningQuestion ?? question}
                             </p>
                             <p className="mt-1 text-xs leading-relaxed text-[#a1a1aa]">
-                              Executing end-to-end investigation pipeline. The full 5-node LangGraph execution trace and report will appear as soon as the backend responds.
+                              Processing your question. The result will appear when the backend responds.
                             </p>
                           </div>
                         </div>
@@ -627,13 +663,18 @@ export default function App() {
                     </div>
                   )}
 
+                  {!loading && active && active.question.trim() !== question.trim() && (
+                    <div role="status" className="rounded-lg border border-[#f59e0b]/35 bg-[#f59e0b]/10 px-4 py-3 text-xs text-[#f4f4f5]">
+                      The report below answers a different question. Select Run Investigation to answer the question above.
+                    </div>
+                  )}
                   {loadingHistoryItem || (loading && !active) ? (
                     <InvestigationReportSkeleton />
                   ) : active ? (
                     <Suspense fallback={<InvestigationReportSkeleton />}>
                       <InvestigationReportView
                         investigation={active}
-                        onProposeAction={handleProposeAction}
+                        onProposeAction={PUBLIC_DEMO ? undefined : handleProposeAction}
                         isStaleWhileRunning={loading}
                       />
                     </Suspense>
@@ -679,3 +720,4 @@ export default function App() {
     </div>
   );
 }
+

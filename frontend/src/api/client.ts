@@ -24,6 +24,9 @@ async function requestJson<T>(
       signal: controller.signal,
     });
     if (!resp.ok) {
+      if (resp.status === 429) {
+        throw new Error("The public demo is busy or has reached its request limit. Please wait a minute and try again.");
+      }
       const body = await resp.json().catch(() => ({}));
       const detail =
         typeof body.detail === "string"

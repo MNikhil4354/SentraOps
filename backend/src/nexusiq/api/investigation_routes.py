@@ -12,12 +12,19 @@ from psycopg.rows import dict_row
 from pydantic import BaseModel, Field
 
 from nexusiq.agents.investigation_graph import InvestigationState, build_investigation_graph
+from nexusiq.agents.question_limits import is_provider_unavailable
 from nexusiq.config import Settings
 from nexusiq.core.security import enforce_rate_limit, validate_resource_id, verify_api_auth
 from nexusiq.llm.gateway import LLMConfigurationError, LLMGateway
 from nexusiq.mcp_clients.manager import OlistMCPClientManager
 
 router = APIRouter(prefix="/investigations", tags=["investigations"])
+
+DEMO_QUESTIONS = frozenset({
+    "Why did Olist revenue decrease this month?",
+    "Which states breach our delivery SLA policies and have the lowest review scores?",
+    "What caused low customer review scores in RJ and MA?",
+})
 
 
 class InvestigationRequest(BaseModel):
@@ -81,6 +88,12 @@ async def run_investigation(
         limit=settings.rate_limit_investigations_per_min,
     )
 
+    if settings.demo_readonly and payload.tenant_id != "olist_default":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="The public demo only supports the default tenant.",
+        )
+
     pool = getattr(request.app.state, "db_pool", None)
     mcp_manager: OlistMCPClientManager = request.app.state.mcp_manager
     llm_gateway: LLMGateway = getattr(
@@ -102,6 +115,29 @@ async def run_investigation(
             detail="Question must contain at least 5 non-whitespace characters.",
         )
 
+    is_custom_demo = settings.demo_readonly and cleaned_question not in DEMO_QUESTIONS
+
+    if settings.demo_readonly and not is_custom_demo:
+        # Fixed questions over a historical snapshot can reuse completed results.
+        # This also bounds stored demo history; one Cloud Run instance with
+        # concurrency 1 serializes initial requests.
+        async with pool.connection() as conn:
+            async with conn.cursor(row_factory=dict_row) as cur:
+                await cur.execute(
+                    """
+                    SELECT investigation_id, thread_id, question, plan,
+                           analytics_summary, report, trace_steps
+                    FROM investigations
+                    WHERE question = %s AND tenant_id = 'olist_default'
+                      AND status = 'completed'
+                    ORDER BY created_at DESC LIMIT 1
+                    """,
+                    (cleaned_question,),
+                )
+                existing = await cur.fetchone()
+        if existing is not None:
+            return dict(existing)
+
     investigation_id = f"inv_{uuid4().hex[:12]}"
     thread_id = f"thread_{uuid4().hex[:12]}"
 
@@ -120,18 +156,28 @@ async def run_investigation(
     }
 
     try:
-        async with AsyncPostgresSaver.from_conn_string(settings.database_dsn) as checkpointer:
-            await checkpointer.setup()
+        if is_custom_demo:
+            # Do not persist anonymous custom questions or graph checkpoints.
             graph = build_investigation_graph(
                 settings=settings,
                 llm_gateway=llm_gateway,
                 mcp_manager=mcp_manager,
-                checkpointer=checkpointer,
+                checkpointer=None,
             )
-            final_state = await graph.ainvoke(
-                initial_state,
-                config={"configurable": {"thread_id": thread_id}},
-            )
+            final_state = await graph.ainvoke(initial_state)
+        else:
+            async with AsyncPostgresSaver.from_conn_string(settings.database_dsn) as checkpointer:
+                await checkpointer.setup()
+                graph = build_investigation_graph(
+                    settings=settings,
+                    llm_gateway=llm_gateway,
+                    mcp_manager=mcp_manager,
+                    checkpointer=checkpointer,
+                )
+                final_state = await graph.ainvoke(
+                    initial_state,
+                    config={"configurable": {"thread_id": thread_id}},
+                )
     except LLMConfigurationError as exc:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
@@ -142,8 +188,16 @@ async def run_investigation(
             status_code=status.HTTP_504_GATEWAY_TIMEOUT,
             detail="Investigation LLM request timed out.",
         ) from exc
+    except Exception as exc:
+        if is_provider_unavailable(exc):
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="The AI service is temporarily unavailable or busy. Please wait a minute and try again.",
+            ) from exc
+        raise
 
-    await _persist_investigation(pool, investigation_id, thread_id, final_state)
+    if not is_custom_demo:
+        await _persist_investigation(pool, investigation_id, thread_id, final_state)
 
     return {
         "investigation_id": investigation_id,
@@ -209,3 +263,4 @@ async def get_investigation(investigation_id: str, request: Request) -> dict[str
             detail=f"Investigation {safe_id!r} not found.",
         )
     return dict(row)
+
