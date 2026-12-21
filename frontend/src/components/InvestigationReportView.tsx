@@ -139,13 +139,17 @@ export function InvestigationReportView({
   const ttest = stats.welch_order_value_ttest;
   const workflowNodes = buildWorkflowNodes(traceSteps, Boolean(report.executive_summary));
 
-  if (traceSteps.some((step) => step.startsWith("city_count_node:"))) {
+  const isCityCount = traceSteps.some((step) => step.startsWith("city_count_node:"));
+  const isMissingProfitData = traceSteps.some((step) => step.startsWith("missing_profit_data_node:"));
+  if (isCityCount || isMissingProfitData) {
     return (
       <div className="space-y-5">
         <div className="rounded-xl border border-[#27272a] bg-[#141416] p-5">
           <h2 className="text-base font-semibold text-[#f4f4f5]">{investigation.question}</h2>
           <p className="mt-3 text-sm leading-relaxed text-[#d4d4d8]">{report.executive_summary}</p>
-          <p className="mt-4 text-xs text-[#a1a1aa]">Source: recorded delivered orders grouped by destination city and state.</p>
+          <p className="mt-4 text-xs text-[#a1a1aa]">
+            {isCityCount ? "Source: recorded delivered orders grouped by destination city and state." : "Source: available Olist dataset fields."}
+          </p>
           {report.missing_data_and_uncertainties.map((note, index) => (
             <p key={index} className="mt-2 text-xs text-[#a1a1aa]">{note}</p>
           ))}

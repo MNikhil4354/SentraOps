@@ -12,6 +12,7 @@ from psycopg.rows import dict_row
 from pydantic import BaseModel, Field
 
 from nexusiq.agents.investigation_graph import InvestigationState, build_investigation_graph
+from nexusiq.agents.question_limits import is_provider_unavailable
 from nexusiq.config import Settings
 from nexusiq.core.security import enforce_rate_limit, validate_resource_id, verify_api_auth
 from nexusiq.llm.gateway import LLMConfigurationError, LLMGateway
@@ -187,6 +188,13 @@ async def run_investigation(
             status_code=status.HTTP_504_GATEWAY_TIMEOUT,
             detail="Investigation LLM request timed out.",
         ) from exc
+    except Exception as exc:
+        if is_provider_unavailable(exc):
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="The AI service is temporarily unavailable or busy. Please wait a minute and try again.",
+            ) from exc
+        raise
 
     if not is_custom_demo:
         await _persist_investigation(pool, investigation_id, thread_id, final_state)
@@ -255,3 +263,4 @@ async def get_investigation(investigation_id: str, request: Request) -> dict[str
             detail=f"Investigation {safe_id!r} not found.",
         )
     return dict(row)
+

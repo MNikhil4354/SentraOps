@@ -15,6 +15,7 @@ from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.graph import END, START, StateGraph
 
 from nexusiq.agents.schemas import InvestigationPlan, InvestigationReport
+from nexusiq.agents.question_limits import is_category_profit_question
 from nexusiq.analytics.stats_engine import (
     decompose_revenue_variance,
     evaluate_delivery_sla_breaches,
@@ -82,6 +83,26 @@ def build_investigation_graph(
     checkpointer: BaseCheckpointSaver[Any] | None = None,
 ) -> Any:
     """Compile the deterministic-first LangGraph Investigation StateGraph."""
+
+    async def missing_profit_data_node(state: InvestigationState) -> dict[str, Any]:
+        return {
+            "plan": {"question_type": "general", "baseline_month": "", "target_month": ""},
+            "analytics_summary": {},
+            "report": {
+                "executive_summary": (
+                    "Profit for each product category cannot be calculated from this dataset "
+                    "because it does not contain complete product costs or other expenses. "
+                    "Revenue alone is not profit."
+                ),
+                "root_causes": [], "hypotheses": [], "estimated_business_impact": "",
+                "missing_data_and_uncertainties": [
+                    "Product costs and relevant operating expenses are missing."
+                ],
+                "recommendations": [], "citations": ["Olist dataset schema"],
+                "needs_follow_up_sql": False, "follow_up_sql_query": None,
+            },
+            "trace_steps": ["missing_profit_data_node: product cost data is unavailable"],
+        }
 
     async def city_count_node(state: InvestigationState) -> dict[str, Any]:
         sql = validate_and_bound_sql(fewest_city_deliveries_sql(state["as_of_date"]), max_rows=25)
@@ -358,13 +379,24 @@ def build_investigation_graph(
     builder: StateGraph[InvestigationState] = StateGraph(InvestigationState)
     builder.add_node("plan", plan_node)
     builder.add_node("city_count", city_count_node)
+    builder.add_node("missing_profit_data", missing_profit_data_node)
     builder.add_node("gather_evidence", gather_evidence_node)
     builder.add_node("statistical_analysis", statistical_analysis_node)
     builder.add_node("synthesize", synthesize_node)
     builder.add_node("follow_up_sql", follow_up_sql_node)
 
-    builder.add_conditional_edges(START, lambda state: "city_count" if is_fewest_deliveries_by_city(state["question"]) else "plan", {"city_count": "city_count", "plan": "plan"})
+    def route_start(state: InvestigationState) -> str:
+        if is_category_profit_question(state["question"]):
+            return "missing_profit_data"
+        if is_fewest_deliveries_by_city(state["question"]):
+            return "city_count"
+        return "plan"
+
+    builder.add_conditional_edges(START, route_start, {
+        "city_count": "city_count", "missing_profit_data": "missing_profit_data", "plan": "plan"
+    })
     builder.add_edge("city_count", END)
+    builder.add_edge("missing_profit_data", END)
     builder.add_edge("plan", "gather_evidence")
     builder.add_edge("gather_evidence", "statistical_analysis")
     builder.add_edge("statistical_analysis", "synthesize")
